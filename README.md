@@ -70,18 +70,18 @@ python3 manage.py runserver 0.0.0.0:8000
 
 ## 🛠️ Com funciona l'aplicació
 
-L'aplicació es gestiona íntegrament des del **Panell d'Administració**:
+L'aplicació combina el **Panell Web** (per a professors i gestió diària) amb el **Panell d'Administració** (`/admin/`). Per seguretat, les pantalles i botons de registre només són accessibles un cop iniciada la sessió.
 
-1. **Alumnes i Professors**: Primer registra els teus professors (amb el seu preu/hora) i els teus alumnes.
-2. **Classes**: Cada vegada que es realitzi una classe, registra-la al sistema indicant la data, l'alumne, el professor i el preu que ha de pagar l'alumne.
-3. **Pagaments d'Alumnes**: Registra quan un alumne fa un pagament a l'escola (Efectiu, Bizum o Transferència).
-4. **Pagaments a Professors**: Registra quan l'escola liquida les classes a un professor.
+### 👨‍🏫 Què es pot fer com a Professor
+Un cop registrat (amb verificació per correu a `/registro/`) i loguejat a `/login/` (amb opció de mantenir la sessió guardada al dispositiu i recuperació de contrasenya a `/password-reset/`):
+- **Registrar classes (`/dashboard/`)**: anotar les classes fetes indicant un o diversos alumnes assistents, data, hora d'inici, durada i comentaris, i consultar l'historial amb el cobrament calculat automàticament segons els trams de preu per nombre d'alumnes.
+- **Registrar alumnes (`/registro-alumne/`)**: donar d'alta nous alumnes amb el seu curs escolar, matèries, centre i dades del pare/mare/tutor (amb verificació per correu si s'indica l'email del tutor).
+- **Registrar pagaments d'alumnes (`/pagament-pares/`)**: anotar cobraments (Efectiu, Transferència o Bizum) per packs d'hores (4h, 8h, 12h o personalitzat) per a un o diversos alumnes (ex. germans), sumant hores al seu saldo i registrant el professor com a recaudador.
 
-### Avantatges:
-- **Panell de Professors**: Els professors poden registrar les seves pròpies classes un cop loguejats.
-- **Pagament de Pares**: Pàgina de pagament ràpida amb càlcul automàtic de preu segons l'alumne.
-- **Filtres**: Pots filtrar ràpidament quines classes ha fet un professor o quins pagaments ha fet un alumne.
-- **Historial**: Tens un registre històric totalment traçable de tota l'activitat econòmica de l'escola.
+### 🛡️ Administració i Liquidacions (`is_staff` / Admin)
+- **Liquidació mensual (`/liquidacio/`)**: resum d'ingressos per recaudador, import meritat/pagat/pendent de cada professor i marge net de l'acadèmia.
+- **Panell d'Administració (`/admin/`)**: gestió i filtratge complet d'alumnes (amb saldo d'hores pagades vs. fetes), professors (trams de preus), matèries, classes i pagaments tant d'alumnes com a professors.
+- L'administrador configurat a `.env` (`Django_Admin`) també té perfil de professor per poder registrar classes.
 
 ---
 
@@ -97,6 +97,36 @@ Si afegeixes nous camps als models:
 ## 🧾 Llicència
 Projecte intern de gestió per a CE Duoda.
 
+## Esborrar migracion
+
+Sí, en desenvolupament / proves ho pots fer i sol ser molt ràpid, però cal tenir en compte una cosa important: si només esborres els arxius de migració i fas makemigrations + migrate sobre una base de dades ja existent, Django dirà que les taules ja existeixen i fallarà.
+
+Per fer-ho net de 0 en MySQL, el camí ràpid és:
+
+    Esborrar els arxius de migració de gestio (excepte __init__.py):
+    Bash
+
+    rm gestio/migrations/00*.py
+
+    (Revisa abans 0002_admin_professor_profile.py si volies conservar la creació del perfil de l'admin del .env, o bé crea'l des de la vista/shell.)
+
+    Buidar/reiniciar la base de dades MySQL (perquè les taules es creïn de nou segons els models.py actuals):
+    Bash
+
+    mysql -u usuari -p -e "DROP DATABASE nom_bd; CREATE DATABASE nom_bd CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+    (Si no vols esborrar tota la BD, pots esborrar manualment les taules de l'app gestio i la fila gestio de django_migrations.)
+
+    Crear les migracions de zero i aplicar-les:
+    Bash
+
+    python3 manage.py makemigrations
+    python3 manage.py migrate
+
+    Tornar a crear el superusuari (si has esborrat la BD):
+    Bash
+
+    python3 manage.py createsuperuser
 
 # 1. Engegar MySQL (si està aturat)
 sudo systemctl start mysql

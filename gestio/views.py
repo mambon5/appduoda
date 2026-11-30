@@ -1,5 +1,7 @@
 from django.shortcuts import render, redirect
+from django.conf import settings
 from django.contrib.auth import login, authenticate, logout
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.mail import send_mail
@@ -9,7 +11,20 @@ from .forms import ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm, Al
 from django.contrib.auth.models import User
 from decimal import Decimal
 from datetime import date
+import os
 import random
+
+class RememberMeLoginView(auth_views.LoginView):
+    """Vista de login que guarda la sessió al dispositiu quan 'remember_me' està marcat."""
+    template_name = 'gestio/login.html'
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.request.POST.get('remember_me'):
+            self.request.session.set_expiry(settings.SESSION_COOKIE_AGE)
+        else:
+            self.request.session.set_expiry(0)
+        return response
 
 def home(request):
     return render(request, 'gestio/home.html')
@@ -52,6 +67,7 @@ def registro_profe_view(request):
         form = ProfessorRegistrationForm()
     return render(request, 'gestio/registro_profe.html', {'form': form})
 
+@login_required
 def registro_alumne_view(request):
     if request.method == 'POST':
         form = AlumneRegistrationForm(request.POST)
@@ -86,6 +102,9 @@ def verify_email_view(request):
     if not registration_data or not verification_code or not registration_type:
         messages.error(request, "Sessió de registre caducada o invàlida.")
         return redirect('home')
+
+    if registration_type == 'alumne' and not request.user.is_authenticated:
+        return redirect('login')
 
     if request.method == 'POST':
         form = EmailVerificationForm(request.POST)
@@ -147,8 +166,18 @@ def dashboard_profe_view(request):
     try:
         professor = request.user.professor_profile
     except Professor.DoesNotExist:
-        messages.error(request, "L'usuari no té un perfil de professor vinculat.")
-        return redirect('home')
+        if request.user.is_superuser or request.user.username == os.getenv('Django_Admin'):
+            professor, _ = Professor.objects.get_or_create(
+                user=request.user,
+                defaults={
+                    'nom': request.user.first_name or request.user.username,
+                    'cognoms': request.user.last_name or 'Admin',
+                    'email': request.user.email or '',
+                },
+            )
+        else:
+            messages.error(request, "L'usuari no té un perfil de professor vinculat.")
+            return redirect('home')
 
     if request.method == 'POST':
         form = ClasseForm(request.POST)
@@ -169,6 +198,7 @@ def dashboard_profe_view(request):
         'classes': classes
     })
 
+@login_required
 def pagament_pares_view(request):
     if request.method == 'POST':
         form = PagamentAlumneForm(request.POST)
