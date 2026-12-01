@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import HttpResponse
 from django.conf import settings
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth import views as auth_views
@@ -7,16 +8,19 @@ from django.contrib import messages
 from django.core.mail import send_mail
 from django.db.models import Sum, QuerySet, Q
 from .models import (
-    Professor, Classe, Alumne, PagamentAlumne, Materia,
+    Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, Materia,
     RegistreCanvi, snapshot_object, registrar_canvi
 )
 from .forms import (
-    ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm,
+    ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
     AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
 )
+from .pdf_utils import generar_liquidacio_pdf
 from django.contrib.auth.models import User
 from decimal import Decimal
 from datetime import date
+from collections import defaultdict
+import calendar
 import os
 import random
 
@@ -353,48 +357,246 @@ def registre_canvis_view(request):
     })
 
 @login_required
+def pagaments_professors_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden registrar pagaments a professors.")
+        return redirect('home')
+
+    initial = {}
+    if request.GET.get('professor'):
+        initial['professor'] = request.GET.get('professor')
+    if request.GET.get('import'):
+        initial['import_pagat'] = request.GET.get('import')
+
+    if request.method == 'POST':
+        form = PagamentProfessorForm(request.POST)
+        if form.is_valid():
+            pagament = form.save()
+            messages.success(
+                request,
+                f"Salari de {pagament.import_pagat}€ registrat per a Prof. {pagament.professor} ({pagament.data:%d/%m/%Y})."
+            )
+            return redirect('pagaments_professors')
+    else:
+        form = PagamentProfessorForm(initial=initial)
+
+    pagaments = PagamentProfessor.objects.select_related('professor').order_by('-data', '-id')[:30]
+    return render(request, 'gestio/pagaments_professors.html', {
+        'form': form,
+        'pagaments': pagaments,
+    })
+
+
+@login_required
+def editar_pagament_professor_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+
+    pagament = get_object_or_404(PagamentProfessor, pk=pk)
+    form = PagamentProfessorForm(request.POST or None, instance=pagament)
+    if request.method == 'POST' and form.is_valid():
+        _save_with_audit(form, request.user, pagament)
+        messages.success(request, "Pagament al professor actualitzat correctament.")
+        return redirect('pagaments_professors')
+
+    return render(request, 'gestio/editar_registre.html', {
+        'form': form,
+        'titol': f"Editar Salari Pagat: {pagament.professor}",
+        'cancel_url': 'pagaments_professors',
+    })
+
+
+@login_required
+def eliminar_pagament_professor_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+
+    pagament = get_object_or_404(PagamentProfessor, pk=pk)
+    if request.method == 'POST':
+        _delete_with_audit(pagament, request.user)
+        messages.success(request, "Pagament al professor eliminat i registrat a l'historial de canvis.")
+    return redirect('pagaments_professors')
+
+
+@login_required
+def toggle_professor_admin_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden canviar permisos.")
+        return redirect('home')
+
+    prof = get_object_or_404(Professor, pk=pk)
+    if request.method == 'POST':
+        if prof.user == request.user or (prof.user and prof.user.is_superuser):
+            messages.error(request, "No es pot treure el permís d'administrador a un superusuari o a tu mateix.")
+        else:
+            abans = snapshot_object(prof)
+            prof.es_admin = not prof.es_admin
+            prof.save()
+            prof.refresh_from_db()
+            registrar_canvi(prof, 'EDITAT', request.user, abans, snapshot_object(prof))
+            estat = "administrador" if prof.es_admin else "professor estàndard"
+            messages.success(request, f"{prof} ara té rol de {estat}.")
+    return redirect('liquidacio')
+
+
+def _parse_period_filter(request):
+    today = date.today()
+    periode = request.GET.get('periode', 'tot')
+    mes = request.GET.get('mes') or today.strftime('%Y-%m')
+    iso = today.isocalendar()
+    setmana = request.GET.get('setmana') or f"{iso.year}-W{iso.week:02d}"
+    start_date = end_date = None
+    periode_label = "Tot l'historial"
+
+    try:
+        if periode == 'mes' and '-' in mes:
+            y, m = map(int, mes.split('-'))
+            start_date = date(y, m, 1)
+            end_date = date(y, m, calendar.monthrange(y, m)[1])
+            periode_label = f"Mes {m:02d}/{y}"
+        elif periode == 'setmana' and '-W' in setmana:
+            y, w = map(int, setmana.split('-W'))
+            start_date = date.fromisocalendar(y, w, 1)
+            end_date = date.fromisocalendar(y, w, 7)
+            periode_label = f"Setmana {w:02d}/{y} ({start_date:%d/%m/%Y} - {end_date:%d/%m/%Y})"
+        else:
+            periode = 'tot'
+    except ValueError:
+        periode = 'tot'
+
+    return periode, mes, setmana, start_date, end_date, periode_label
+
+
+def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, key_fn, label_fn):
+    buckets = defaultdict(lambda: {'ingressos': Decimal('0.00'), 'meritat': Decimal('0.00'), 'pagat': Decimal('0.00')})
+    for p in pag_alumnes_all:
+        buckets[key_fn(p.data)]['ingressos'] += p.import_pagat
+    for c in classes_all:
+        buckets[key_fn(c.data)]['meritat'] += Decimal(str(c.cost_professor))
+    for pp in pag_profs_all:
+        buckets[key_fn(pp.data)]['pagat'] += pp.import_pagat
+
+    rows = []
+    for key in sorted(buckets.keys(), reverse=True):
+        b = buckets[key]
+        rows.append({
+            'key': key,
+            'label': label_fn(key),
+            'ingressos': b['ingressos'],
+            'meritat': b['meritat'],
+            'pagat': b['pagat'],
+            'marge': b['ingressos'] - b['meritat'],
+            'flux': b['ingressos'] - b['pagat'],
+        })
+    return rows
+
+
+def _build_liquidacio_context(request):
+    periode, mes, setmana, start_date, end_date, periode_label = _parse_period_filter(request)
+
+    classes_all = list(Classe.objects.select_related('professor').prefetch_related('alumnes'))
+    pag_alumnes_all = list(PagamentAlumne.objects.select_related('recaudador'))
+    pag_profs_all = list(PagamentProfessor.objects.select_related('professor'))
+
+    if start_date and end_date:
+        classes_filt = [c for c in classes_all if start_date <= c.data <= end_date]
+        pag_alumnes_filt = [p for p in pag_alumnes_all if start_date <= p.data <= end_date]
+        pag_profs_filt = [pp for pp in pag_profs_all if start_date <= pp.data <= end_date]
+        recaudacions = (
+            PagamentAlumne.objects.filter(data__range=(start_date, end_date))
+            .values('recaudador__username')
+            .annotate(total_recollit=Sum('import_pagat'))
+        )
+    else:
+        classes_filt, pag_alumnes_filt, pag_profs_filt = classes_all, pag_alumnes_all, pag_profs_all
+        recaudacions = PagamentAlumne.objects.values('recaudador__username').annotate(total_recollit=Sum('import_pagat'))
+
+    total_recaptat = sum((p.import_pagat for p in pag_alumnes_filt), Decimal('0.00'))
+
+    classes_by_prof = defaultdict(list)
+    for c in classes_filt:
+        classes_by_prof[c.professor_id].append(c)
+    pagat_by_prof = defaultdict(lambda: Decimal('0.00'))
+    for pp in pag_profs_filt:
+        pagat_by_prof[pp.professor_id] += pp.import_pagat
+
+    resum_professors = []
+    total_cost_professors = Decimal('0.00')
+    total_pagat_professors = Decimal('0.00')
+
+    for prof in Professor.objects.select_related('user').order_by('nom', 'cognoms'):
+        c_list = classes_by_prof[prof.id]
+        hores_fetes = sum((Decimal(c.durada_minuts) / Decimal('60') for c in c_list), Decimal('0.00')).quantize(Decimal('0.01'))
+        meritat = sum((Decimal(str(c.cost_professor)) for c in c_list), Decimal('0.00'))
+        pagat_prof = pagat_by_prof[prof.id]
+        pendent = meritat - pagat_prof
+
+        total_cost_professors += meritat
+        total_pagat_professors += pagat_prof
+
+        resum_professors.append({
+            'professor': prof,
+            'num_classes': len(c_list),
+            'hores_fetes': hores_fetes,
+            'trams_resum': f"{prof.preu_1_alumne}/{prof.preu_2_alumnes}/{prof.preu_3_alumnes}/{prof.preu_4_alumnes}/{prof.preu_5_mes_alumnes} €/h",
+            'import_profe': meritat,
+            'pagat_prof': pagat_prof,
+            'pendent_pagar': pendent,
+        })
+
+    desglossament_mensual = _group_by_period(
+        classes_all, pag_alumnes_all, pag_profs_all,
+        key_fn=lambda d: d.strftime('%Y-%m'),
+        label_fn=lambda k: f"{k[5:7]}/{k[:4]}",
+    )
+    desglossament_setmanal = _group_by_period(
+        classes_all, pag_alumnes_all, pag_profs_all,
+        key_fn=lambda d: f"{d.isocalendar().year}-W{d.isocalendar().week:02d}",
+        label_fn=lambda k: (
+            lambda y, w: f"Setm. {w:02d}/{y} ({date.fromisocalendar(y, w, 1):%d/%m} - {date.fromisocalendar(y, w, 7):%d/%m})"
+        )(*map(int, k.split('-W'))),
+    )
+
+    return {
+        'periode': periode,
+        'mes': mes,
+        'setmana': setmana,
+        'periode_label': periode_label,
+        'recaudacions': recaudacions,
+        'resum_professors': resum_professors,
+        'pagaments_professors': sorted(pag_profs_filt, key=lambda x: (x.data, x.id), reverse=True),
+        'total_recaptat': total_recaptat,
+        'total_cost_professors': total_cost_professors,
+        'total_pagat_professors': total_pagat_professors,
+        'total_pendent_professors': total_cost_professors - total_pagat_professors,
+        'marge_net': total_recaptat - total_cost_professors,
+        'flux_caixa': total_recaptat - total_pagat_professors,
+        'desglossament_mensual': desglossament_mensual,
+        'desglossament_setmanal': desglossament_setmanal,
+    }
+
+
+@login_required
 def liquidacio_view(request):
     if not request.user.is_staff:
         messages.error(request, "No tens permís per veure les liquidacions.")
         return redirect('home')
+    return render(request, 'gestio/liquidacio.html', _build_liquidacio_context(request))
 
-    # 1. Total diners recollits per cada Recaudador
-    recaudacions = PagamentAlumne.objects.values('recaudador__username').annotate(
-        total_recollit=Sum('import_pagat')
-    )
-    total_recaptat = PagamentAlumne.objects.aggregate(Sum('import_pagat'))['import_pagat__sum'] or Decimal('0.00')
 
-    # 2. Total diners que corresponen a cada Professor segons assistents a cada classe
-    professors = Professor.objects.all()
-    resum_professors = []
-    total_cost_professors = Decimal('0.00')
-
-    for prof in professors:
-        classes_prof = Classe.objects.filter(professor=prof).prefetch_related('alumnes')
-        cost_total = Decimal(str(sum(c.cost_professor for c in classes_prof)))
-        total_cost_professors += cost_total
-
-        # Pagaments ja fets al professor
-        pagat_prof = prof.pagaments_rebuts.aggregate(Sum('import_pagat'))['import_pagat__sum'] or Decimal('0.00')
-        pendent_pagar = cost_total - pagat_prof
-
-        resum_professors.append({
-            'professor': prof,
-            'num_classes': classes_prof.count(),
-            'import_profe': cost_total,
-            'pagat_prof': pagat_prof,
-            'pendent_pagar': pendent_pagar,
-        })
-
-    marge_net = total_recaptat - total_cost_professors
-
-    return render(request, 'gestio/liquidacio.html', {
-        'recaudacions': recaudacions,
-        'resum_professors': resum_professors,
-        'total_recaptat': total_recaptat,
-        'total_cost_professors': total_cost_professors,
-        'marge_net': marge_net,
-    })
+@login_required
+def liquidacio_pdf_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís per descarregar liquidacions.")
+        return redirect('home')
+    ctx = _build_liquidacio_context(request)
+    pdf_bytes = generar_liquidacio_pdf(ctx)
+    slug = ctx['mes'] if ctx['periode'] == 'mes' else (ctx['setmana'] if ctx['periode'] == 'setmana' else 'total')
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="liquidacio_{slug}.pdf"'
+    return response
 
 def logout_view(request):
     logout(request)

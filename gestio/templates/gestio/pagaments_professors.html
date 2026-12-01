@@ -1,0 +1,89 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Pagament de Salaris a Professors - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 700px; margin: 0 auto 2rem auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <h1 style="margin-bottom: 0.5rem;">Registrar Salari a Professor</h1>
+        <a href="{% url 'liquidacio' %}" class="btn btn-secondary btn-sm">Veure Liquidacions</a>
+    </div>
+    <p style="color: #64748b; margin-top: 0; margin-bottom: 1.5rem;">
+        Anota els pagaments realitzats als professors. Compten automàticament com a despesa a les liquidacions.
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.professor.id_for_label }}">Professor</label>
+            {{ form.professor }}
+            {% if form.professor.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.professor.errors }}</div>{% endif %}
+        </div>
+
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+                <label for="{{ form.import_pagat.id_for_label }}">Import pagat (€)</label>
+                {{ form.import_pagat }}
+                {% if form.import_pagat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_pagat.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament</label>
+                {{ form.metode_pagament }}
+                {% if form.metode_pagament.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.metode_pagament.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 160px;">
+                <label for="{{ form.data.id_for_label }}">Data</label>
+                {{ form.data }}
+                {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.concepte.id_for_label }}">Concepte (opcional)</label>
+            {{ form.concepte }}
+            {% if form.concepte.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.concepte.errors }}</div>{% endif %}
+        </div>
+
+        <button type="submit" class="btn" style="width: 100%;">Registrar Pagament de Salari</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="margin-top: 0;">Últims salaris pagats (Despeses)</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Professor</th>
+                    <th>Concepte</th>
+                    <th>Mètode</th>
+                    <th style="text-align: right;">Import</th>
+                    <th style="text-align: right;">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pp in pagaments %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ pp.data|date:"d/m/Y" }}</td>
+                    <td><strong>{{ pp.professor }}</strong></td>
+                    <td style="color: #64748b;">{{ pp.concepte|default:"-" }}</td>
+                    <td>{{ pp.metode_pagament }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #b91c1c;">-{{ pp.import_pagat }} €</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_pagament_professor' pp.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                        <form method="post" action="{% url 'eliminar_pagament_professor' pp.id %}" style="display: inline;" onsubmit="return confirm('Segur que vols eliminar aquest pagament de salari?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b;">Encara no hi ha salaris registrats.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

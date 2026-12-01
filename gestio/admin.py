@@ -48,9 +48,25 @@ class AlumneAdmin(AuditAdminMixin, admin.ModelAdmin):
 
 @admin.register(Professor)
 class ProfessorAdmin(admin.ModelAdmin):
-    list_display = ('nom', 'cognoms', 'user', 'email', 'telefon', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
+    list_display = ('nom', 'cognoms', 'user', 'es_admin', 'email', 'telefon', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
+    list_filter = ('es_admin',)
+    list_editable = ('es_admin',)
     search_fields = ('nom', 'cognoms', 'email', 'user__username')
     filter_horizontal = ('materies',)
+    actions = ['fer_administradors', 'treure_administradors']
+
+    @admin.action(description="Fer administradors els professors seleccionats")
+    def fer_administradors(self, request, queryset):
+        for prof in queryset:
+            prof.es_admin = True
+            prof.save()
+
+    @admin.action(description="Treure permisos d'administrador als professors seleccionats")
+    def treure_administradors(self, request, queryset):
+        for prof in queryset:
+            if not (prof.user and prof.user.is_superuser):
+                prof.es_admin = False
+                prof.save()
 
 @admin.register(Classe)
 class ClasseAdmin(AuditAdminMixin, admin.ModelAdmin):
@@ -85,7 +101,7 @@ class PagamentAlumneAdmin(AuditAdminMixin, admin.ModelAdmin):
     display_alumnes.short_description = "Alumnes"
 
 @admin.register(PagamentProfessor)
-class PagamentProfessorAdmin(admin.ModelAdmin):
+class PagamentProfessorAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('professor', 'data', 'import_pagat', 'metode_pagament', 'concepte')
     list_filter = ('data', 'metode_pagament', 'professor')
     search_fields = ('professor__nom', 'concepte')

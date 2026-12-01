@@ -84,10 +84,19 @@ class Professor(models.Model):
     preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=21.00)
     preu_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=25.00)
     preu_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=25.00)
+    es_admin = models.BooleanField(default=False, verbose_name="És administrador")
 
     class Meta:
         verbose_name = "Professor"
         verbose_name_plural = "Professors"
+
+    def save(self, *args, **kwargs):
+        if self.user_id and self.user.is_superuser:
+            self.es_admin = True
+        super().save(*args, **kwargs)
+        if self.user_id and not self.user.is_superuser and self.user.is_staff != self.es_admin:
+            self.user.is_staff = self.es_admin
+            self.user.save(update_fields=['is_staff'])
 
     def get_preu_hora(self, num_alumnes):
         trams = {

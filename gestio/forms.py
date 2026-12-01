@@ -1,7 +1,7 @@
 import datetime
 from django import forms
 from django.contrib.auth.models import User
-from .models import Professor, Classe, Alumne, PagamentAlumne, Materia
+from .models import Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, Materia
 
 class EmailVerificationForm(forms.Form):
     code = forms.CharField(max_length=6, label="Codi de verificació", widget=forms.TextInput(attrs={'class': 'form-control'}))
@@ -116,3 +116,21 @@ class PagamentAlumneForm(forms.ModelForm):
 
 # Retenim PagamentPareForm com a alias per retrocompatibilitat si calgués
 PagamentPareForm = PagamentAlumneForm
+
+
+class PagamentProfessorForm(forms.ModelForm):
+    data = forms.DateField(
+        initial=datetime.date.today,
+        label="Data del pagament",
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'})
+    )
+
+    class Meta:
+        model = PagamentProfessor
+        fields = ['professor', 'data', 'import_pagat', 'metode_pagament', 'concepte']
+        widgets = {
+            'professor': forms.Select(attrs={'class': 'form-control'}),
+            'import_pagat': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+            'metode_pagament': forms.Select(attrs={'class': 'form-control'}),
+            'concepte': forms.TextInput(attrs={'placeholder': "Ex: Salari novembre / Liquidació setmanal", 'class': 'form-control'}),
+        }

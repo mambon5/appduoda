@@ -332,6 +332,7 @@
             <a href="{% url 'registro_alumne' %}">Registre Alumne</a>
             <a href="{% url 'registre_canvis' %}">Canvis</a>
             {% if user.is_staff %}
+            <a href="{% url 'pagaments_professors' %}" style="color: var(--secondary);">Salari Profes</a>
             <a href="{% url 'liquidacio' %}" style="color: var(--secondary);">Liquidació</a>
             {% endif %}
             <a href="{% url 'logout' %}">Sortir</a>

@@ -1,123 +1,233 @@
 {% extends 'gestio/base.html' %}
-{% block title %}Liquidació Mensual - Duoda Gestió{% endblock %}
+{% block title %}Liquidacions - Duoda Gestió{% endblock %}
 
 {% block content %}
 <div class="card">
-    <h1>Quadre de Liquidació Mensual</h1>
-    <p style="color: #64748b; margin-top: -0.75rem; margin-bottom: 2rem;">
-        Resum de diners recollits per recaudadors, cobraments merstats pels professors segons assistència d'alumnes i marge net de l'acadèmia.
-    </p>
-
-    <!-- SECCIÓ 1: RECAUDADORS -->
-    <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-top: 1.5rem; margin-bottom: 1rem;">
-        1. Diners Recollits per Recaudador (Pagaments Alumnes)
-    </h2>
-    <div style="overflow-x: auto; margin-bottom: 2rem;">
-        <table>
-            <thead>
-                <tr>
-                    <th>Recaudador</th>
-                    <th style="text-align: right;">Total Físic Recollit</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for r in recaudacions %}
-                <tr>
-                    <td>
-                        <strong>
-                            {% if r.recaudador__username %}
-                            {{ r.recaudador__username }}
-                            {% else %}
-                            Sense assignar / Transferència directa
-                            {% endif %}
-                        </strong>
-                    </td>
-                    <td style="text-align: right; font-weight: 700; font-size: 1.1rem; color: var(--primary);">
-                        {{ r.total_recollit|default:"0.00" }} €
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="2" style="color: #64748b; text-align: center;">No hi ha cap cobrament registrat encara.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot>
-                <tr style="border-top: 2px solid var(--border); font-weight: 700;">
-                    <td>Total Ingressos Alumnes</td>
-                    <td style="text-align: right; color: #166534; font-size: 1.15rem;">{{ total_recaptat }} €</td>
-                </tr>
-            </tfoot>
-        </table>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <h1 style="margin: 0;">Quadre de Liquidacions</h1>
+            <p style="color: #64748b; margin: 0.25rem 0 0 0;">
+                Període actiu: <strong>{{ periode_label }}</strong>
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="{% url 'pagaments_professors' %}" class="btn btn-secondary">+ Pagar Salari</a>
+            <a href="{% url 'liquidacio_pdf' %}?periode={{ periode }}&mes={{ mes }}&setmana={{ setmana }}" class="btn btn-gold">Descarregar PDF</a>
+        </div>
     </div>
 
-    <!-- SECCIÓ 2: PROFESSORS -->
-    <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 1rem;">
-        2. Liquidació de Professors (Segons Trams d'Assistència)
+    <!-- FILTRE DE PERÍODE -->
+    <form method="get" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; background: #f8fafc; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+        <div>
+            <label for="id_periode" style="font-size: 0.8rem;">Visualització</label>
+            <select name="periode" id="id_periode" onchange="togglePeriodInputs()">
+                <option value="tot" {% if periode == 'tot' %}selected{% endif %}>Tot l'historial</option>
+                <option value="mes" {% if periode == 'mes' %}selected{% endif %}>Per Mes</option>
+                <option value="setmana" {% if periode == 'setmana' %}selected{% endif %}>Per Setmana</option>
+            </select>
+        </div>
+        <div id="wrap-mes" {% if periode != 'mes' %}style="display:none;"{% endif %}>
+            <label for="id_mes" style="font-size: 0.8rem;">Mes</label>
+            <input type="month" name="mes" id="id_mes" value="{{ mes }}">
+        </div>
+        <div id="wrap-setmana" {% if periode != 'setmana' %}style="display:none;"{% endif %}>
+            <label for="id_setmana" style="font-size: 0.8rem;">Setmana (ISO)</label>
+            <input type="week" name="setmana" id="id_setmana" value="{{ setmana }}">
+        </div>
+        <button type="submit" class="btn btn-sm" style="height: 38px;">Aplicar Filtre</button>
+        {% if periode != 'tot' %}
+        <a href="{% url 'liquidacio' %}" class="btn btn-secondary btn-sm" style="height: 38px; display: inline-flex; align-items: center;">Veure Tot</a>
+        {% endif %}
+    </form>
+
+    <!-- RESUM GLOBAL -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+        <div style="background: #f0fdf4; border: 1px solid #dcfce7; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: #166534; font-size: 0.8rem; font-weight: 600;">INGRESSOS (PARES)</span>
+            <div style="font-size: 1.4rem; font-weight: 800; color: #166534;">{{ total_recaptat|floatformat:2 }} €</div>
+        </div>
+        <div style="background: #fef2f2; border: 1px solid #fee2e2; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: #991b1b; font-size: 0.8rem; font-weight: 600;">DESPESA PAGADA (PROFES)</span>
+            <div style="font-size: 1.4rem; font-weight: 800; color: #b91c1c;">{{ total_pagat_professors|floatformat:2 }} €</div>
+        </div>
+        <div style="background: #fffbeb; border: 1px solid #fef3c7; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: #92400e; font-size: 0.8rem; font-weight: 600;">SALARIS MERITATS / PENDENT</span>
+            <div style="font-size: 1.4rem; font-weight: 800; color: var(--secondary);">{{ total_cost_professors|floatformat:2 }} €</div>
+            <small style="color: #92400e;">Pendent: {{ total_pendent_professors|floatformat:2 }} €</small>
+        </div>
+        <div style="background: #eff6ff; border: 1px solid #dbeafe; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: var(--primary); font-size: 0.8rem; font-weight: 600;">MARGE NET (MERITAT)</span>
+            <div style="font-size: 1.4rem; font-weight: 800; color: var(--primary);">{{ marge_net|floatformat:2 }} €</div>
+            <small style="color: #475569;">Flux caixa: {{ flux_caixa|floatformat:2 }} €</small>
+        </div>
+    </div>
+
+    <!-- SECCIÓ 1: LIQUIDACIÓ PER PROFESSOR -->
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 1.5rem; margin-bottom: 0.75rem;">
+        1. Liquidació per Professor (Salari segons trams propis)
     </h2>
     <div style="overflow-x: auto; margin-bottom: 2rem;">
         <table>
             <thead>
                 <tr>
                     <th>Professor</th>
-                    <th style="text-align: center;">Nº Classes</th>
-                    <th style="text-align: right;">Total Meritat (Profe)</th>
-                    <th style="text-align: right;">Ja Pagat</th>
-                    <th style="text-align: right;">Pendent de Pagar</th>
+                    <th>Tarifa (1..5+ alum.)</th>
+                    <th style="text-align: center;">Classes / Hores</th>
+                    <th style="text-align: right;">Meritat</th>
+                    <th style="text-align: right;">Pagat (Despesa)</th>
+                    <th style="text-align: right;">Pendent</th>
+                    <th style="text-align: right;">Accions / Admin</th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in resum_professors %}
                 <tr>
-                    <td><strong>{{ item.professor }}</strong></td>
-                    <td style="text-align: center;">{{ item.num_classes }}</td>
-                    <td style="text-align: right; font-weight: 600;">{{ item.import_profe }} €</td>
-                    <td style="text-align: right; color: #64748b;">{{ item.pagat_prof }} €</td>
+                    <td>
+                        <strong>{{ item.professor }}</strong>
+                        {% if item.professor.es_admin %}
+                        <span style="background: #e0e7ff; color: var(--primary); font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 0.25rem; margin-left: 0.25rem;">ADMIN</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 0.8rem; color: #64748b; white-space: nowrap;">{{ item.trams_resum }}</td>
+                    <td style="text-align: center; white-space: nowrap;">{{ item.num_classes }} ({{ item.hores_fetes }} h)</td>
+                    <td style="text-align: right; font-weight: 600;">{{ item.import_profe|floatformat:2 }} €</td>
+                    <td style="text-align: right; color: #b91c1c;">{{ item.pagat_prof|floatformat:2 }} €</td>
                     <td style="text-align: right;">
-                        {% if item.pendent_pagar > 0 %}
-                        <span style="font-weight: 700; color: #b91c1c;">
-                            {{ item.pendent_pagar }} €
+                        <span style="font-weight: 700; color: {% if item.pendent_pagar > 0 %}#b91c1c{% else %}#15803d{% endif %};">
+                            {{ item.pendent_pagar|floatformat:2 }} €
                         </span>
-                        {% else %}
-                        <span style="font-weight: 700; color: #15803d;">
-                            {{ item.pendent_pagar }} €
-                        </span>
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'pagaments_professors' %}?professor={{ item.professor.id }}{% if item.pendent_pagar > 0 %}&import={{ item.pendent_pagar }}{% endif %}" class="btn btn-gold btn-sm">Pagar</a>
+                        {% if item.professor.user and not item.professor.user.is_superuser and item.professor.user != request.user %}
+                        <form method="post" action="{% url 'toggle_professor_admin' item.professor.id %}" style="display: inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secondary btn-sm">
+                                {% if item.professor.es_admin %}Treure Admin{% else %}Fer Admin{% endif %}
+                            </button>
+                        </form>
                         {% endif %}
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="5" style="color: #64748b; text-align: center;">No hi ha dades de classes per a cap professor.</td>
+                    <td colspan="7" style="color: #64748b; text-align: center;">No hi ha professors registrats.</td>
                 </tr>
                 {% endfor %}
             </tbody>
-            <tfoot>
-                <tr style="border-top: 2px solid var(--border); font-weight: 700;">
-                    <td colspan="2">Total Cost Professors</td>
-                    <td style="text-align: right; font-size: 1.1rem; color: var(--primary);">{{ total_cost_professors }} €</td>
-                    <td colspan="2"></td>
-                </tr>
-            </tfoot>
         </table>
     </div>
 
-    <!-- SECCIÓ 3: RESUM EMPRESA -->
-    <div class="card" style="background-color: #f8fafc; margin-top: 2rem; padding: 1.5rem; border: 1px solid var(--border);">
-        <h3 style="margin-top: 0; font-size: 1.125rem; color: var(--text);">Resum Global i Marge Net</h3>
-        <div style="display: flex; gap: 2rem; flex-wrap: wrap; margin-top: 1rem;">
-            <div style="flex: 1; min-width: 180px;">
-                <span style="color: #64748b; font-size: 0.875rem;">Total Ingressos</span>
-                <div style="font-size: 1.5rem; font-weight: 800; color: #166534;">{{ total_recaptat }} €</div>
-            </div>
-            <div style="flex: 1; min-width: 180px;">
-                <span style="color: #64748b; font-size: 0.875rem;">Cost Professors</span>
-                <div style="font-size: 1.5rem; font-weight: 800; color: #b91c1c;">{{ total_cost_professors }} €</div>
-            </div>
-            <div style="flex: 1; min-width: 180px;">
-                <span style="color: #64748b; font-size: 0.875rem;">Marge Net Acadèmia</span>
-                <div style="font-size: 1.5rem; font-weight: 800; color: var(--secondary);">{{ marge_net }} €</div>
-            </div>
-        </div>
+    <!-- SECCIÓ 2: RECAUDADORS -->
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
+        2. Ingressos Recollits per Recaudador (Pagaments Pares)
+    </h2>
+    <div style="overflow-x: auto; margin-bottom: 2rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Recaudador</th>
+                    <th style="text-align: right;">Total Recollit</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in recaudacions %}
+                <tr>
+                    <td>
+                        <strong>{{ r.recaudador__username|default:"Sense assignar / Transferència directa" }}</strong>
+                    </td>
+                    <td style="text-align: right; font-weight: 700; color: #166534;">
+                        {{ r.total_recollit|default:"0.00"|floatformat:2 }} €
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="2" style="color: #64748b; text-align: center;">No hi ha cobraments en aquest període.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- SECCIÓ 3: DESGLOSSAMENT MENSUAL I SETMANAL -->
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
+        3. Desglossament per Mes
+    </h2>
+    <div style="overflow-x: auto; margin-bottom: 2rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Mes</th>
+                    <th style="text-align: right;">Ingressos (Pares)</th>
+                    <th style="text-align: right;">Salaris Meritats</th>
+                    <th style="text-align: right;">Despesa Pagada</th>
+                    <th style="text-align: right;">Marge Net</th>
+                    <th style="text-align: right;">Detall</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in desglossament_mensual %}
+                <tr>
+                    <td><strong>{{ row.label }}</strong></td>
+                    <td style="text-align: right; color: #166534;">{{ row.ingressos|floatformat:2 }} €</td>
+                    <td style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
+                    <td style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
+                    <td style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="?periode=mes&mes={{ row.key }}" class="btn btn-secondary btn-sm">Filtrar</a>
+                        <a href="{% url 'liquidacio_pdf' %}?periode=mes&mes={{ row.key }}" class="btn btn-gold btn-sm">PDF</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align: center; color: #64748b;">Sense moviments mensuals.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
+        4. Desglossament per Setmana
+    </h2>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Setmana</th>
+                    <th style="text-align: right;">Ingressos (Pares)</th>
+                    <th style="text-align: right;">Salaris Meritats</th>
+                    <th style="text-align: right;">Despesa Pagada</th>
+                    <th style="text-align: right;">Marge Net</th>
+                    <th style="text-align: right;">Detall</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in desglossament_setmanal %}
+                <tr>
+                    <td><strong>{{ row.label }}</strong></td>
+                    <td style="text-align: right; color: #166534;">{{ row.ingressos|floatformat:2 }} €</td>
+                    <td style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
+                    <td style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
+                    <td style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="?periode=setmana&setmana={{ row.key }}" class="btn btn-secondary btn-sm">Filtrar</a>
+                        <a href="{% url 'liquidacio_pdf' %}?periode=setmana&setmana={{ row.key }}" class="btn btn-gold btn-sm">PDF</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align: center; color: #64748b;">Sense moviments setmanals.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function togglePeriodInputs() {
+        const p = document.getElementById('id_periode').value;
+        document.getElementById('wrap-mes').style.display = (p === 'mes') ? 'block' : 'none';
+        document.getElementById('wrap-setmana').style.display = (p === 'setmana') ? 'block' : 'none';
+    }
+</script>
 {% endblock %}
