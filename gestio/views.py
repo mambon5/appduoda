@@ -210,12 +210,15 @@ def dashboard_profe_view(request):
 
 @login_required
 def pagament_pares_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden registrar pagaments.")
+        return redirect('home')
+
     if request.method == 'POST':
         form = PagamentAlumneForm(request.POST)
         if form.is_valid():
             pagament = form.save(commit=False)
-            if request.user.is_authenticated:
-                pagament.recaudador = request.user
+            pagament.recaudador = request.user
             pagament.save()
             form.save_m2m()
             alumnes_noms = ", ".join([a.nom for a in pagament.alumnes.all()])
@@ -225,8 +228,6 @@ def pagament_pares_view(request):
         form = PagamentAlumneForm()
 
     pagaments = PagamentAlumne.objects.prefetch_related('alumnes').select_related('recaudador').order_by('-data', '-id')
-    if not request.user.is_staff:
-        pagaments = pagaments.filter(recaudador=request.user)
 
     return render(request, 'gestio/pagament_pares.html', {
         'form': form,
@@ -314,10 +315,10 @@ def eliminar_classe_view(request, pk):
 
 @login_required
 def editar_pagament_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden editar pagaments.")
+        return redirect('home')
     pagament = get_object_or_404(PagamentAlumne, pk=pk)
-    if not request.user.is_staff and pagament.recaudador != request.user:
-        messages.error(request, "Només pots editar els pagaments que has registrat tu.")
-        return redirect('pagament_pares')
 
     form = PagamentAlumneForm(request.POST or None, instance=pagament)
     if request.method == 'POST' and form.is_valid():
@@ -334,10 +335,10 @@ def editar_pagament_view(request, pk):
 
 @login_required
 def eliminar_pagament_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden eliminar pagaments.")
+        return redirect('home')
     pagament = get_object_or_404(PagamentAlumne, pk=pk)
-    if not request.user.is_staff and pagament.recaudador != request.user:
-        messages.error(request, "Només pots eliminar els pagaments que has registrat tu.")
-        return redirect('pagament_pares')
 
     if request.method == 'POST':
         _delete_with_audit(pagament, request.user)

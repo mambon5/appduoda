@@ -15,7 +15,9 @@
         <p>Registra el teu alumne o realitza pagaments de forma ràpida i segura.</p>
         <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
             <a href="{% url 'registro_alumne' %}" class="btn">Registrar Alumne</a>
+            {% if user.is_staff %}
             <a href="{% url 'pagament_pares' %}" class="btn btn-gold">Pagar Classes</a>
+            {% endif %}
         </div>
     </div>
 

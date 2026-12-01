@@ -328,10 +328,10 @@
             {% if user.is_authenticated %}
             <a href="{% url 'dashboard_profe' %}">Panell Profe</a>
             <a href="{% url 'llista_alumnes' %}">Alumnes</a>
-            <a href="{% url 'pagament_pares' %}">Pagaments</a>
             <a href="{% url 'registro_alumne' %}">Registre Alumne</a>
             <a href="{% url 'registre_canvis' %}">Canvis</a>
             {% if user.is_staff %}
+            <a href="{% url 'pagament_pares' %}" style="color: var(--secondary);">Pagaments Pares</a>
             <a href="{% url 'pagaments_professors' %}" style="color: var(--secondary);">Salari Profes</a>
             <a href="{% url 'liquidacio' %}" style="color: var(--secondary);">Liquidació</a>
             {% endif %}

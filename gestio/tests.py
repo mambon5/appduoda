@@ -197,12 +197,16 @@ class AuthAndAccessTests(TestCase):
         home_resp = self.client.get(reverse('home'))
         self.assertEqual(home_resp.status_code, 200)
         self.assertContains(home_resp, reverse('registro_alumne'))
-        self.assertContains(home_resp, reverse('pagament_pares'))
+        self.assertNotContains(home_resp, reverse('pagament_pares'))
         self.assertContains(home_resp, reverse('dashboard_profe'))
 
-        for url_name in ['dashboard_profe', 'registro_alumne', 'pagament_pares']:
+        for url_name in ['dashboard_profe', 'registro_alumne']:
             resp = self.client.get(reverse(url_name))
             self.assertEqual(resp.status_code, 200)
+
+        for admin_only in ['pagament_pares', 'pagaments_professors', 'liquidacio']:
+            resp = self.client.get(reverse(admin_only))
+            self.assertRedirects(resp, reverse('home'))
 
     def test_admin_from_env_has_professor_profile_and_can_register_classe(self):
         admin_username = os.getenv('Django_Admin')
@@ -400,13 +404,14 @@ class EditAndAuditLogTests(TestCase):
         self.assertEqual(log_c.valors_anteriors['comentaris'], 'Inicial')
         self.assertIn(str(self.alumne), log_c.valors_anteriors['alumnes'])
 
+        self.client.force_login(self.staff_user)
         pag_id = self.pagament.pk
         resp_del_pag = self.client.post(reverse('eliminar_pagament', args=[pag_id]))
         self.assertRedirects(resp_del_pag, reverse('pagament_pares'))
         self.assertFalse(PagamentAlumne.objects.filter(pk=pag_id).exists())
 
         log_p = RegistreCanvi.objects.get(model_nom='PagamentAlumne', objecte_id=pag_id, accio='ELIMINAT')
-        self.assertEqual(log_p.usuari, self.user_prof1)
+        self.assertEqual(log_p.usuari, self.staff_user)
         self.assertEqual(log_p.valors_anteriors['import_pagat'], '60.00')
         self.assertEqual(log_p.valors_anteriors['hores_pagades'], '4.00')
         self.assertEqual(log_p.valors_anteriors['concepte'], 'Pack novembre')
@@ -457,3 +462,102 @@ class EditAndAuditLogTests(TestCase):
         log_del = RegistreCanvi.objects.get(model_nom='Classe', objecte_id=self.classe.pk, accio='ELIMINAT')
         self.assertEqual(log_del.usuari, self.staff_user)
         self.assertEqual(log_del.valors_anteriors['comentaris'], 'Editat des de admin')
+
+
+@override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
+class SalaryLiquidationsAndAdminRoleTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(username="superadmin", password="pw", email="a@example.com")
+        self.user_p1 = User.objects.create_user(username="p1", password="pw")
+        self.prof1 = Professor.objects.create(user=self.user_p1, nom="Clara", cognoms="Font", preu_1_alumne=Decimal("15.00"))
+        self.user_p2 = User.objects.create_user(username="p2", password="pw")
+        self.prof2 = Professor.objects.create(user=self.user_p2, nom="Biel", cognoms="Costa", preu_1_alumne=Decimal("12.00"))
+
+        self.alumne = Alumne.objects.create(nom="Núria", cognoms="Valls", curs="2ESO")
+
+        # Novembre 2026: classe prof1 (15€), pagament pares (100€)
+        c1 = Classe.objects.create(data=datetime.date(2026, 11, 10), hora_inici=datetime.time(17, 0), durada_minuts=60, professor=self.prof1)
+        c1.alumnes.add(self.alumne)
+        p1 = PagamentAlumne.objects.create(recaudador=self.admin_user, data=datetime.date(2026, 11, 10), tipus_pack="4", hores_pagades=Decimal("4.00"), import_pagat=Decimal("100.00"))
+        p1.alumnes.add(self.alumne)
+
+        # Desembre 2026: classe prof2 (12€)
+        c2 = Classe.objects.create(data=datetime.date(2026, 12, 2), hora_inici=datetime.time(18, 0), durada_minuts=60, professor=self.prof2)
+        c2.alumnes.add(self.alumne)
+
+    def test_non_admin_cannot_register_payments_and_admin_toggle_grants_full_web_admin(self):
+        self.client.force_login(self.user_p1)
+        self.assertRedirects(self.client.get(reverse('pagament_pares')), reverse('home'))
+        self.assertRedirects(self.client.get(reverse('pagaments_professors')), reverse('home'))
+        self.assertRedirects(self.client.get(reverse('liquidacio')), reverse('home'))
+
+        # Superadmin promotes prof1 to admin via toggle endpoint
+        self.client.force_login(self.admin_user)
+        resp_toggle = self.client.post(reverse('toggle_professor_admin', args=[self.prof1.pk]))
+        self.assertRedirects(resp_toggle, reverse('liquidacio'))
+        self.prof1.refresh_from_db()
+        self.user_p1.refresh_from_db()
+        self.assertTrue(self.prof1.es_admin)
+        self.assertTrue(self.user_p1.is_staff)
+
+        # Now prof1 sees & accesses pagament_pares, pagaments_professors, and liquidacio
+        self.client.force_login(self.user_p1)
+        self.assertEqual(self.client.get(reverse('pagament_pares')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('pagaments_professors')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('liquidacio')).status_code, 200)
+
+    def test_register_edit_delete_salary_payment_and_liquidacio_totals(self):
+        self.client.force_login(self.admin_user)
+        resp_create = self.client.post(reverse('pagaments_professors'), {
+            'professor': self.prof1.pk,
+            'data': '2026-11-15',
+            'import_pagat': '15.00',
+            'metode_pagament': 'Transferencia',
+            'concepte': 'Salari novembre',
+        })
+        self.assertRedirects(resp_create, reverse('pagaments_professors'))
+        pp = PagamentProfessor.objects.get(professor=self.prof1)
+
+        # Liquidació total: ingressos=100, meritat=15+12=27, pagat=15, marge=73, flux=85
+        resp_liq = self.client.get(reverse('liquidacio'))
+        self.assertEqual(resp_liq.status_code, 200)
+        self.assertEqual(resp_liq.context['total_recaptat'], Decimal('100.00'))
+        self.assertEqual(resp_liq.context['total_cost_professors'], Decimal('27.00'))
+        self.assertEqual(resp_liq.context['total_pagat_professors'], Decimal('15.00'))
+        self.assertEqual(resp_liq.context['marge_net'], Decimal('73.00'))
+        self.assertEqual(resp_liq.context['flux_caixa'], Decimal('85.00'))
+        self.assertEqual(len(resp_liq.context['desglossament_mensual']), 2)
+        self.assertEqual(len(resp_liq.context['desglossament_setmanal']), 2)
+
+        # Filtre mensual (2026-11)
+        resp_mes = self.client.get(reverse('liquidacio') + '?periode=mes&mes=2026-11')
+        self.assertEqual(resp_mes.context['total_recaptat'], Decimal('100.00'))
+        self.assertEqual(resp_mes.context['total_cost_professors'], Decimal('15.00'))
+        self.assertEqual(resp_mes.context['total_pagat_professors'], Decimal('15.00'))
+
+        # Filtre setmanal (2026-W49: 2026-12-02)
+        resp_set = self.client.get(reverse('liquidacio') + '?periode=setmana&setmana=2026-W49')
+        self.assertEqual(resp_set.context['total_recaptat'], Decimal('0.00'))
+        self.assertEqual(resp_set.context['total_cost_professors'], Decimal('12.00'))
+
+        # Edit and delete salary payment -> audited in RegistreCanvi
+        self.client.post(reverse('editar_pagament_professor', args=[pp.pk]), {
+            'professor': self.prof1.pk,
+            'data': '2026-11-15',
+            'import_pagat': '20.00',
+            'metode_pagament': 'Efectiu',
+            'concepte': 'Salari corregit',
+        })
+        self.assertTrue(RegistreCanvi.objects.filter(model_nom='PagamentProfessor', objecte_id=pp.pk, accio='EDITAT').exists())
+
+        self.client.post(reverse('eliminar_pagament_professor', args=[pp.pk]))
+        self.assertFalse(PagamentProfessor.objects.filter(pk=pp.pk).exists())
+        self.assertTrue(RegistreCanvi.objects.filter(model_nom='PagamentProfessor', objecte_id=pp.pk, accio='ELIMINAT').exists())
+
+    def test_liquidacio_pdf_download(self):
+        self.client.force_login(self.admin_user)
+        for query in ['', '?periode=mes&mes=2026-11', '?periode=setmana&setmana=2026-W49']:
+            resp = self.client.get(reverse('liquidacio_pdf') + query)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp['Content-Type'], 'application/pdf')
+            self.assertTrue(resp.content.startswith(b'%PDF-'))
