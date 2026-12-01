@@ -33,7 +33,7 @@ Si encara no ho has fet, clona el repositori i crea l'entorn virtual:
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install django pymysql cryptography
+pip install django pymysql cryptography reportlab
 ```
 
 ### 2. Configuració de la Base de Dades
@@ -74,13 +74,16 @@ L'aplicació combina el **Panell Web** (per a professors i gestió diària) amb 
 
 ### 👨‍🏫 Què es pot fer com a Professor
 Un cop registrat (amb verificació per correu a `/registro/`) i loguejat a `/login/` (amb opció de mantenir la sessió guardada al dispositiu i recuperació de contrasenya a `/password-reset/`):
-- **Registrar classes (`/dashboard/`)**: anotar les classes fetes indicant un o diversos alumnes assistents, data, hora d'inici, durada i comentaris, i consultar l'historial amb el cobrament calculat automàticament segons els trams de preu per nombre d'alumnes.
-- **Registrar alumnes (`/registro-alumne/`)**: donar d'alta nous alumnes amb el seu curs escolar, matèries, centre i dades del pare/mare/tutor (amb verificació per correu si s'indica l'email del tutor).
-- **Registrar pagaments d'alumnes (`/pagament-pares/`)**: anotar cobraments (Efectiu, Transferència o Bizum) per packs d'hores (4h, 8h, 12h o personalitzat) per a un o diversos alumnes (ex. germans), sumant hores al seu saldo i registrant el professor com a recaudador.
+- **Registrar, editar i eliminar classes (`/dashboard/`)**: anotar les classes fetes indicant un o diversos alumnes assistents, data, hora d'inici, durada i comentaris, i consultar l'historial amb el cobrament calculat automàticament segons els trams de preu per nombre d'alumnes. També es poden editar o eliminar les pròpies classes en cas d'error.
+- **Registrar i editar alumnes (`/registro-alumne/`, `/alumnes/`)**: donar d'alta nous alumnes amb el seu curs escolar, matèries, centre i dades del pare/mare/tutor, així com consultar el llistat (amb cercador i saldo d'hores) i editar-ne les dades.
+- **Historial de canvis (`/canvis/`)**: qualsevol edició o eliminació d'alumnes, classes o pagaments queda registrada amb la data, l'usuari responsable i els valors anteriors/nous (conservant tots els valors inicials si s'elimina un registre).
 
 ### 🛡️ Administració i Liquidacions (`is_staff` / Admin)
-- **Liquidació mensual (`/liquidacio/`)**: resum d'ingressos per recaudador, import meritat/pagat/pendent de cada professor i marge net de l'acadèmia.
-- **Panell d'Administració (`/admin/`)**: gestió i filtratge complet d'alumnes (amb saldo d'hores pagades vs. fetes), professors (trams de preus), matèries, classes i pagaments tant d'alumnes com a professors.
+- **Registrar pagaments d'alumnes (`/pagament-pares/`)**: exclusiu per a administradors; permet anotar, editar i eliminar cobraments (Efectiu, Transferència o Bizum) per packs d'hores (4h, 8h, 12h o personalitzat) per a un o diversos alumnes (ex. germans), comptant com a **ingrés**.
+- **Registrar salaris a professors (`/pagaments-professors/`)**: permet anotar, editar i eliminar pagaments de salari a cada professor, comptant com a **despesa**.
+- **Liquidacions i exportació a PDF (`/liquidacio/`, `/liquidacio/pdf/`)**: quadre amb el resum d'ingressos vs. despeses, liquidació individual per professor (segons les seves tarifes pròpies, hores fetes, salari meritat, pagat i pendent), recaudacions i desglossament filtrable **per mes i per setmana**, amb descàrrega directa en **PDF**.
+- **Gestió de permisos d'administrador (`es_admin`)**: des del quadre de liquidacions o des de `/admin/`, un administrador pot marcar o desmarcar qualsevol professor com a administrador (`es_admin` sincronitzat amb `is_staff`) perquè tingui accés complet a les funcions d'administració web.
+- **Panell d'Administració (`/admin/`)**: gestió i filtratge complet d'alumnes (amb saldo d'hores pagades vs. fetes), professors (trams de preus i rol d'administrador), matèries, classes, pagaments i registre de canvis (auditat automàticament).
 - L'administrador configurat a `.env` (`Django_Admin`) també té perfil de professor per poder registrar classes.
 
 ---
