@@ -1,0 +1,147 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Despeses del Negoci - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 760px; margin: 0 auto 2rem auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <h1 style="margin-bottom: 0.5rem;">Despeses del Negoci</h1>
+        <a href="{% url 'liquidacio' %}" class="btn btn-secondary btn-sm">Veure Liquidacions</a>
+    </div>
+    <p style="color: #64748b; margin-top: 0; margin-bottom: 1.5rem;">
+        Registra pagaments de funcionament (lloguer, aigua, llum, material...), puntuals o recurrents, amb factura o sense. Compten com a despesa de l'empresa a les liquidacions.
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="{{ form.concepte.id_for_label }}">Concepte</label>
+            {{ form.concepte }}
+            {% if form.concepte.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.concepte.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.categoria.id_for_label }}">Categoria</label>
+                {{ form.categoria }}
+                {% if form.categoria.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.categoria.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.periodicitat.id_for_label }}">Periodicitat</label>
+                {{ form.periodicitat }}
+                {% if form.periodicitat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.periodicitat.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.import_pagat.id_for_label }}">Import (€)</label>
+                {{ form.import_pagat }}
+                {% if form.import_pagat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_pagat.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.data.id_for_label }}">Data</label>
+                {{ form.data }}
+                {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament</label>
+                {{ form.metode_pagament }}
+                {% if form.metode_pagament.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.metode_pagament.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+            {{ form.te_factura }}
+            <label for="{{ form.te_factura.id_for_label }}" style="margin-bottom: 0; cursor: pointer;">Té factura</label>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.numero_factura.id_for_label }}">Núm. factura (opcional)</label>
+                {{ form.numero_factura }}
+                {% if form.numero_factura.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.numero_factura.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.proveidor.id_for_label }}">Proveïdor (opcional)</label>
+                {{ form.proveidor }}
+                {% if form.proveidor.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.proveidor.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.observacions.id_for_label }}">Observacions (opcional)</label>
+            {{ form.observacions }}
+            {% if form.observacions.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.observacions.errors }}</div>{% endif %}
+        </div>
+
+        <button type="submit" class="btn" style="width: 100%;">Registrar Despesa</button>
+    </form>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <h3 style="margin: 0;">Últimes despeses registrades</h3>
+        <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+            <a href="{% url 'despeses_negoci' %}" class="btn btn-sm {% if periodicitat_filtre or factura_filtre %}btn-secondary{% endif %}">Totes</a>
+            <a href="?periodicitat=RECURRENT{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-sm {% if periodicitat_filtre != 'RECURRENT' %}btn-secondary{% endif %}">Recurrents</a>
+            <a href="?periodicitat=PUNTUAL{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-sm {% if periodicitat_filtre != 'PUNTUAL' %}btn-secondary{% endif %}">Puntuals</a>
+            <a href="?factura=si{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}" class="btn btn-sm {% if factura_filtre != 'si' %}btn-secondary{% endif %}">Amb factura</a>
+            <a href="?factura=no{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}" class="btn btn-sm {% if factura_filtre != 'no' %}btn-secondary{% endif %}">Sense factura</a>
+        </div>
+    </div>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Concepte</th>
+                    <th>Tipus / Factura</th>
+                    <th>Mètode</th>
+                    <th style="text-align: right;">Import</th>
+                    <th style="text-align: right;">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in despeses %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ d.data|date:"d/m/Y" }}</td>
+                    <td>
+                        <strong>{{ d.concepte }}</strong><br>
+                        <small style="color: #64748b;">
+                            {{ d.get_categoria_display }}{% if d.proveidor %} · {{ d.proveidor }}{% endif %}
+                        </small>
+                    </td>
+                    <td style="font-size: 0.85rem;">
+                        <span style="display: inline-block; background: #e0e7ff; color: var(--primary); padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-weight: 600;">
+                            {{ d.get_periodicitat_display }}
+                        </span>
+                        {% if d.te_factura %}
+                        <span style="display: inline-block; background: #dcfce7; color: #166534; padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-weight: 600; margin-top: 0.2rem;">
+                            Amb factura{% if d.numero_factura %} ({{ d.numero_factura }}){% endif %}
+                        </span>
+                        {% else %}
+                        <span style="display: inline-block; background: #fef3c7; color: #92400e; padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-weight: 600; margin-top: 0.2rem;">
+                            Sense factura
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td>{{ d.get_metode_pagament_display }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #b91c1c; white-space: nowrap;">-{{ d.import_pagat }} €</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_despesa_negoci' d.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                        <form method="post" action="{% url 'eliminar_despesa_negoci' d.id %}" style="display: inline;" onsubmit="return confirm('Segur que vols eliminar aquesta despesa?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b; padding: 2rem;">Encara no hi ha despeses del negoci registrades.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

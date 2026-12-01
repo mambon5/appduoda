@@ -8,12 +8,12 @@ from django.contrib import messages
 from django.core.mail import send_mail
 from django.db.models import Sum, QuerySet, Q
 from .models import (
-    Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, Materia,
+    Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia,
     RegistreCanvi, snapshot_object, registrar_canvi
 )
 from .forms import (
     ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
-    AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
+    DespesaNegociForm, AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
 )
 from .pdf_utils import generar_liquidacio_pdf
 from django.contrib.auth.models import User
@@ -422,6 +422,77 @@ def eliminar_pagament_professor_view(request, pk):
 
 
 @login_required
+def despeses_negoci_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden gestionar les despeses del negoci.")
+        return redirect('home')
+
+    if request.method == 'POST':
+        form = DespesaNegociForm(request.POST)
+        if form.is_valid():
+            despesa = form.save(commit=False)
+            despesa.registrat_per = request.user
+            despesa.save()
+            messages.success(
+                request,
+                f"Despesa «{despesa.concepte}» de {despesa.import_pagat}€ registrada ({despesa.data:%d/%m/%Y})."
+            )
+            return redirect('despeses_negoci')
+    else:
+        form = DespesaNegociForm()
+
+    despeses = DespesaNegoci.objects.all()
+    periodicitat_filtre = request.GET.get('periodicitat', '')
+    factura_filtre = request.GET.get('factura', '')
+    if periodicitat_filtre in ('PUNTUAL', 'RECURRENT'):
+        despeses = despeses.filter(periodicitat=periodicitat_filtre)
+    if factura_filtre == 'si':
+        despeses = despeses.filter(te_factura=True)
+    elif factura_filtre == 'no':
+        despeses = despeses.filter(te_factura=False)
+
+    return render(request, 'gestio/despeses_negoci.html', {
+        'form': form,
+        'despeses': despeses[:50],
+        'periodicitat_filtre': periodicitat_filtre,
+        'factura_filtre': factura_filtre,
+    })
+
+
+@login_required
+def editar_despesa_negoci_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+
+    despesa = get_object_or_404(DespesaNegoci, pk=pk)
+    form = DespesaNegociForm(request.POST or None, instance=despesa)
+    if request.method == 'POST' and form.is_valid():
+        _save_with_audit(form, request.user, despesa)
+        messages.success(request, "Despesa actualitzada correctament.")
+        return redirect('despeses_negoci')
+
+    return render(request, 'gestio/editar_registre.html', {
+        'form': form,
+        'titol': f"Editar Despesa: {despesa.concepte}",
+        'cancel_url': 'despeses_negoci',
+    })
+
+
+@login_required
+def eliminar_despesa_negoci_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+
+    despesa = get_object_or_404(DespesaNegoci, pk=pk)
+    if request.method == 'POST':
+        _delete_with_audit(despesa, request.user)
+        messages.success(request, "Despesa eliminada i registrada a l'historial de canvis.")
+    return redirect('despeses_negoci')
+
+
+@login_required
 def toggle_professor_admin_view(request, pk):
     if not request.user.is_staff:
         messages.error(request, "Només els administradors poden canviar permisos.")
@@ -470,26 +541,36 @@ def _parse_period_filter(request):
     return periode, mes, setmana, start_date, end_date, periode_label
 
 
-def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, key_fn, label_fn):
-    buckets = defaultdict(lambda: {'ingressos': Decimal('0.00'), 'meritat': Decimal('0.00'), 'pagat': Decimal('0.00')})
+def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, despeses_all, key_fn, label_fn):
+    buckets = defaultdict(lambda: {
+        'ingressos': Decimal('0.00'),
+        'meritat': Decimal('0.00'),
+        'pagat': Decimal('0.00'),
+        'despeses_negoci': Decimal('0.00'),
+    })
     for p in pag_alumnes_all:
         buckets[key_fn(p.data)]['ingressos'] += p.import_pagat
     for c in classes_all:
         buckets[key_fn(c.data)]['meritat'] += Decimal(str(c.cost_professor))
     for pp in pag_profs_all:
         buckets[key_fn(pp.data)]['pagat'] += pp.import_pagat
+    for d in despeses_all:
+        buckets[key_fn(d.data)]['despeses_negoci'] += d.import_pagat
 
     rows = []
     for key in sorted(buckets.keys(), reverse=True):
         b = buckets[key]
+        despesa_total_pagada = b['pagat'] + b['despeses_negoci']
         rows.append({
             'key': key,
             'label': label_fn(key),
             'ingressos': b['ingressos'],
             'meritat': b['meritat'],
             'pagat': b['pagat'],
-            'marge': b['ingressos'] - b['meritat'],
-            'flux': b['ingressos'] - b['pagat'],
+            'despeses_negoci': b['despeses_negoci'],
+            'despesa_total': despesa_total_pagada,
+            'marge': b['ingressos'] - b['meritat'] - b['despeses_negoci'],
+            'flux': b['ingressos'] - despesa_total_pagada,
         })
     return rows
 
@@ -500,21 +581,26 @@ def _build_liquidacio_context(request):
     classes_all = list(Classe.objects.select_related('professor').prefetch_related('alumnes'))
     pag_alumnes_all = list(PagamentAlumne.objects.select_related('recaudador'))
     pag_profs_all = list(PagamentProfessor.objects.select_related('professor'))
+    despeses_all = list(DespesaNegoci.objects.all())
 
     if start_date and end_date:
         classes_filt = [c for c in classes_all if start_date <= c.data <= end_date]
         pag_alumnes_filt = [p for p in pag_alumnes_all if start_date <= p.data <= end_date]
         pag_profs_filt = [pp for pp in pag_profs_all if start_date <= pp.data <= end_date]
+        despeses_filt = [d for d in despeses_all if start_date <= d.data <= end_date]
         recaudacions = (
             PagamentAlumne.objects.filter(data__range=(start_date, end_date))
             .values('recaudador__username')
             .annotate(total_recollit=Sum('import_pagat'))
         )
     else:
-        classes_filt, pag_alumnes_filt, pag_profs_filt = classes_all, pag_alumnes_all, pag_profs_all
+        classes_filt, pag_alumnes_filt, pag_profs_filt, despeses_filt = (
+            classes_all, pag_alumnes_all, pag_profs_all, despeses_all
+        )
         recaudacions = PagamentAlumne.objects.values('recaudador__username').annotate(total_recollit=Sum('import_pagat'))
 
     total_recaptat = sum((p.import_pagat for p in pag_alumnes_filt), Decimal('0.00'))
+    total_despeses_negoci = sum((d.import_pagat for d in despeses_filt), Decimal('0.00'))
 
     classes_by_prof = defaultdict(list)
     for c in classes_filt:
@@ -548,17 +634,19 @@ def _build_liquidacio_context(request):
         })
 
     desglossament_mensual = _group_by_period(
-        classes_all, pag_alumnes_all, pag_profs_all,
+        classes_all, pag_alumnes_all, pag_profs_all, despeses_all,
         key_fn=lambda d: d.strftime('%Y-%m'),
         label_fn=lambda k: f"{k[5:7]}/{k[:4]}",
     )
     desglossament_setmanal = _group_by_period(
-        classes_all, pag_alumnes_all, pag_profs_all,
+        classes_all, pag_alumnes_all, pag_profs_all, despeses_all,
         key_fn=lambda d: f"{d.isocalendar().year}-W{d.isocalendar().week:02d}",
         label_fn=lambda k: (
             lambda y, w: f"Setm. {w:02d}/{y} ({date.fromisocalendar(y, w, 1):%d/%m} - {date.fromisocalendar(y, w, 7):%d/%m})"
         )(*map(int, k.split('-W'))),
     )
+
+    total_despeses_empresa = total_pagat_professors + total_despeses_negoci
 
     return {
         'periode': periode,
@@ -568,12 +656,15 @@ def _build_liquidacio_context(request):
         'recaudacions': recaudacions,
         'resum_professors': resum_professors,
         'pagaments_professors': sorted(pag_profs_filt, key=lambda x: (x.data, x.id), reverse=True),
+        'despeses_negoci': sorted(despeses_filt, key=lambda x: (x.data, x.id), reverse=True),
         'total_recaptat': total_recaptat,
         'total_cost_professors': total_cost_professors,
         'total_pagat_professors': total_pagat_professors,
         'total_pendent_professors': total_cost_professors - total_pagat_professors,
-        'marge_net': total_recaptat - total_cost_professors,
-        'flux_caixa': total_recaptat - total_pagat_professors,
+        'total_despeses_negoci': total_despeses_negoci,
+        'total_despeses_empresa': total_despeses_empresa,
+        'marge_net': total_recaptat - total_cost_professors - total_despeses_negoci,
+        'flux_caixa': total_recaptat - total_despeses_empresa,
         'desglossament_mensual': desglossament_mensual,
         'desglossament_setmanal': desglossament_setmanal,
     }

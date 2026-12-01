@@ -8,7 +8,10 @@ from decimal import Decimal
 import datetime
 import os
 import re
-from gestio.models import Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor, RegistreCanvi
+from gestio.models import (
+    Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
+    DespesaNegoci, RegistreCanvi
+)
 from gestio.forms import ClasseForm, PagamentAlumneForm
 
 class ModelAndBusinessLogicTests(TestCase):
@@ -561,3 +564,106 @@ class SalaryLiquidationsAndAdminRoleTests(TestCase):
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp['Content-Type'], 'application/pdf')
             self.assertTrue(resp.content.startswith(b'%PDF-'))
+
+
+@override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
+class BusinessExpensesAndResponsiveMenuTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(username="admin_exp", password="pw", email="admin@example.com")
+        self.user_prof = User.objects.create_user(username="prof_exp", password="pw")
+        self.prof = Professor.objects.create(user=self.user_prof, nom="Marc", cognoms="Pla", preu_1_alumne=Decimal("15.00"))
+        self.alumne = Alumne.objects.create(nom="Elena", cognoms="Boix", curs="3ESO")
+
+        # Novembre 2026: ingrés 500€, salari meritat 15€, salari pagat 15€
+        c1 = Classe.objects.create(data=datetime.date(2026, 11, 12), hora_inici=datetime.time(17, 0), durada_minuts=60, professor=self.prof)
+        c1.alumnes.add(self.alumne)
+        p1 = PagamentAlumne.objects.create(recaudador=self.admin_user, data=datetime.date(2026, 11, 12), tipus_pack="8", hores_pagades=Decimal("8.00"), import_pagat=Decimal("500.00"))
+        p1.alumnes.add(self.alumne)
+        PagamentProfessor.objects.create(professor=self.prof, data=datetime.date(2026, 11, 15), import_pagat=Decimal("15.00"))
+
+    def test_non_admin_cannot_access_despeses_negoci(self):
+        self.client.force_login(self.user_prof)
+        self.assertRedirects(self.client.get(reverse('despeses_negoci')), reverse('home'))
+        resp_home = self.client.get(reverse('home'))
+        self.assertContains(resp_home, 'id="nav-toggle"')
+        self.assertContains(resp_home, 'Gestió Docent')
+        self.assertNotContains(resp_home, 'Administració i Finances')
+
+    def test_admin_can_create_filter_edit_delete_despeses_and_liquidacio_updates(self):
+        self.client.force_login(self.admin_user)
+
+        # Recurrent amb factura (lloguer)
+        resp_lloguer = self.client.post(reverse('despeses_negoci'), {
+            'concepte': 'Lloguer local octubre',
+            'categoria': 'LLOGUER',
+            'periodicitat': 'RECURRENT',
+            'import_pagat': '200.00',
+            'data': '2026-11-05',
+            'metode_pagament': 'Domiciliacio',
+            'te_factura': 'on',
+            'numero_factura': 'F-2026-11',
+            'proveidor': 'Immobiliària Central',
+        })
+        self.assertRedirects(resp_lloguer, reverse('despeses_negoci'))
+
+        # Puntual sense factura
+        resp_aigua = self.client.post(reverse('despeses_negoci'), {
+            'concepte': 'Garrafes aigua puntuals',
+            'categoria': 'SUBMINISTRAMENTS',
+            'periodicitat': 'PUNTUAL',
+            'import_pagat': '30.00',
+            'data': '2026-11-18',
+            'metode_pagament': 'Efectiu',
+        })
+        self.assertRedirects(resp_aigua, reverse('despeses_negoci'))
+
+        d_lloguer = DespesaNegoci.objects.get(concepte='Lloguer local octubre')
+        d_aigua = DespesaNegoci.objects.get(concepte='Garrafes aigua puntuals')
+        self.assertTrue(d_lloguer.te_factura)
+        self.assertEqual(d_lloguer.periodicitat, 'RECURRENT')
+        self.assertFalse(d_aigua.te_factura)
+        self.assertEqual(d_aigua.periodicitat, 'PUNTUAL')
+
+        # Filtres a la llista de despeses
+        resp_rec = self.client.get(reverse('despeses_negoci') + '?periodicitat=RECURRENT')
+        self.assertContains(resp_rec, 'Lloguer local octubre')
+        self.assertNotContains(resp_rec, 'Garrafes aigua puntuals')
+
+        resp_no_fac = self.client.get(reverse('despeses_negoci') + '?factura=no')
+        self.assertContains(resp_no_fac, 'Garrafes aigua puntuals')
+        self.assertNotContains(resp_no_fac, 'Lloguer local octubre')
+
+        # Liquidació total: ingressos=500, salaris=15, despeses_negoci=230 -> despesa_total=245, marge=255, flux=255
+        resp_liq = self.client.get(reverse('liquidacio'))
+        self.assertEqual(resp_liq.status_code, 200)
+        self.assertEqual(resp_liq.context['total_despeses_negoci'], Decimal('230.00'))
+        self.assertEqual(resp_liq.context['total_despeses_empresa'], Decimal('245.00'))
+        self.assertEqual(resp_liq.context['marge_net'], Decimal('255.00'))
+        self.assertEqual(resp_liq.context['flux_caixa'], Decimal('255.00'))
+        self.assertEqual(resp_liq.context['desglossament_mensual'][0]['despeses_negoci'], Decimal('230.00'))
+        self.assertEqual(resp_liq.context['desglossament_mensual'][0]['marge'], Decimal('255.00'))
+
+        # PDF inclou despeses sense errors
+        resp_pdf = self.client.get(reverse('liquidacio_pdf'))
+        self.assertEqual(resp_pdf.status_code, 200)
+        self.assertTrue(resp_pdf.content.startswith(b'%PDF-'))
+
+        # Menú superadmin té submenús mòbil separats
+        self.assertContains(resp_liq, 'Gestió Docent')
+        self.assertContains(resp_liq, 'Administració i Finances')
+        self.assertContains(resp_liq, reverse('despeses_negoci'))
+
+        # Editar i eliminar despesa -> registrat a RegistreCanvi
+        self.client.post(reverse('editar_despesa_negoci', args=[d_aigua.pk]), {
+            'concepte': 'Garrafes aigua puntuals',
+            'categoria': 'SUBMINISTRAMENTS',
+            'periodicitat': 'PUNTUAL',
+            'import_pagat': '35.00',
+            'data': '2026-11-18',
+            'metode_pagament': 'Efectiu',
+        })
+        self.assertTrue(RegistreCanvi.objects.filter(model_nom='DespesaNegoci', objecte_id=d_aigua.pk, accio='EDITAT').exists())
+
+        self.client.post(reverse('eliminar_despesa_negoci', args=[d_aigua.pk]))
+        self.assertFalse(DespesaNegoci.objects.filter(pk=d_aigua.pk).exists())
+        self.assertTrue(RegistreCanvi.objects.filter(model_nom='DespesaNegoci', objecte_id=d_aigua.pk, accio='ELIMINAT').exists())

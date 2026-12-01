@@ -12,12 +12,13 @@
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
             <a href="{% url 'pagaments_professors' %}" class="btn btn-secondary">+ Pagar Salari</a>
+            <a href="{% url 'despeses_negoci' %}" class="btn btn-secondary">+ Despesa Negoci</a>
             <a href="{% url 'liquidacio_pdf' %}?periode={{ periode }}&mes={{ mes }}&setmana={{ setmana }}" class="btn btn-gold">Descarregar PDF</a>
         </div>
     </div>
 
     <!-- FILTRE DE PERÍODE -->
-    <form method="get" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; background: #f8fafc; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+    <form method="get" class="filter-form" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; background: #f8fafc; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">
         <div>
             <label for="id_periode" style="font-size: 0.8rem;">Visualització</label>
             <select name="periode" id="id_periode" onchange="togglePeriodInputs()">
@@ -41,14 +42,15 @@
     </form>
 
     <!-- RESUM GLOBAL -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+    <div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
         <div style="background: #f0fdf4; border: 1px solid #dcfce7; padding: 1rem; border-radius: 0.5rem;">
             <span style="color: #166534; font-size: 0.8rem; font-weight: 600;">INGRESSOS (PARES)</span>
             <div style="font-size: 1.4rem; font-weight: 800; color: #166534;">{{ total_recaptat|floatformat:2 }} €</div>
         </div>
         <div style="background: #fef2f2; border: 1px solid #fee2e2; padding: 1rem; border-radius: 0.5rem;">
-            <span style="color: #991b1b; font-size: 0.8rem; font-weight: 600;">DESPESA PAGADA (PROFES)</span>
-            <div style="font-size: 1.4rem; font-weight: 800; color: #b91c1c;">{{ total_pagat_professors|floatformat:2 }} €</div>
+            <span style="color: #991b1b; font-size: 0.8rem; font-weight: 600;">DESPESA TOTAL PAGADA</span>
+            <div style="font-size: 1.4rem; font-weight: 800; color: #b91c1c;">{{ total_despeses_empresa|floatformat:2 }} €</div>
+            <small style="color: #991b1b;">Salaris: {{ total_pagat_professors|floatformat:2 }} € · Negoci: {{ total_despeses_negoci|floatformat:2 }} €</small>
         </div>
         <div style="background: #fffbeb; border: 1px solid #fef3c7; padding: 1rem; border-radius: 0.5rem;">
             <span style="color: #92400e; font-size: 0.8rem; font-weight: 600;">SALARIS MERITATS / PENDENT</span>
@@ -149,9 +151,42 @@
         </table>
     </div>
 
-    <!-- SECCIÓ 3: DESGLOSSAMENT MENSUAL I SETMANAL -->
+    <!-- SECCIÓ 3: DESPESES DEL NEGOCI -->
     <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
-        3. Desglossament per Mes
+        3. Despeses del Negoci (Lloguer, Subministraments, etc.)
+    </h2>
+    <div style="overflow-x: auto; margin-bottom: 2rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Concepte</th>
+                    <th>Periodicitat</th>
+                    <th>Factura</th>
+                    <th style="text-align: right;">Import</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in despeses_negoci %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ d.data|date:"d/m/Y" }}</td>
+                    <td><strong>{{ d.concepte }}</strong> <small style="color: #64748b;">({{ d.get_categoria_display }})</small></td>
+                    <td>{{ d.get_periodicitat_display }}</td>
+                    <td>{% if d.te_factura %}Sí{% if d.numero_factura %} ({{ d.numero_factura }}){% endif %}{% else %}No{% endif %}</td>
+                    <td style="text-align: right; font-weight: 700; color: #b91c1c; white-space: nowrap;">-{{ d.import_pagat|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="color: #64748b; text-align: center;">No hi ha despeses del negoci en aquest període.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- SECCIÓ 4: DESGLOSSAMENT MENSUAL I SETMANAL -->
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
+        4. Desglossament per Mes
     </h2>
     <div style="overflow-x: auto; margin-bottom: 2rem;">
         <table>
@@ -160,7 +195,8 @@
                     <th>Mes</th>
                     <th style="text-align: right;">Ingressos (Pares)</th>
                     <th style="text-align: right;">Salaris Meritats</th>
-                    <th style="text-align: right;">Despesa Pagada</th>
+                    <th style="text-align: right;">Salaris Pagats</th>
+                    <th style="text-align: right;">Despeses Negoci</th>
                     <th style="text-align: right;">Marge Net</th>
                     <th style="text-align: right;">Detall</th>
                 </tr>
@@ -172,6 +208,7 @@
                     <td style="text-align: right; color: #166534;">{{ row.ingressos|floatformat:2 }} €</td>
                     <td style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
                     <td style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
+                    <td style="text-align: right; color: #b91c1c;">{{ row.despeses_negoci|floatformat:2 }} €</td>
                     <td style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
                     <td style="text-align: right; white-space: nowrap;">
                         <a href="?periode=mes&mes={{ row.key }}" class="btn btn-secondary btn-sm">Filtrar</a>
@@ -179,14 +216,14 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="6" style="text-align: center; color: #64748b;">Sense moviments mensuals.</td></tr>
+                <tr><td colspan="7" style="text-align: center; color: #64748b;">Sense moviments mensuals.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 
     <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
-        4. Desglossament per Setmana
+        5. Desglossament per Setmana
     </h2>
     <div style="overflow-x: auto;">
         <table>
@@ -195,7 +232,8 @@
                     <th>Setmana</th>
                     <th style="text-align: right;">Ingressos (Pares)</th>
                     <th style="text-align: right;">Salaris Meritats</th>
-                    <th style="text-align: right;">Despesa Pagada</th>
+                    <th style="text-align: right;">Salaris Pagats</th>
+                    <th style="text-align: right;">Despeses Negoci</th>
                     <th style="text-align: right;">Marge Net</th>
                     <th style="text-align: right;">Detall</th>
                 </tr>
@@ -207,6 +245,7 @@
                     <td style="text-align: right; color: #166534;">{{ row.ingressos|floatformat:2 }} €</td>
                     <td style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
                     <td style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
+                    <td style="text-align: right; color: #b91c1c;">{{ row.despeses_negoci|floatformat:2 }} €</td>
                     <td style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
                     <td style="text-align: right; white-space: nowrap;">
                         <a href="?periode=setmana&setmana={{ row.key }}" class="btn btn-secondary btn-sm">Filtrar</a>
@@ -214,7 +253,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="6" style="text-align: center; color: #64748b;">Sense moviments setmanals.</td></tr>
+                <tr><td colspan="7" style="text-align: center; color: #64748b;">Sense moviments setmanals.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

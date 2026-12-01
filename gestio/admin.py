@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
-    RegistreCanvi, snapshot_object, registrar_canvi
+    DespesaNegoci, RegistreCanvi, snapshot_object, registrar_canvi
 )
 
 class AuditAdminMixin:
@@ -105,6 +105,13 @@ class PagamentProfessorAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('professor', 'data', 'import_pagat', 'metode_pagament', 'concepte')
     list_filter = ('data', 'metode_pagament', 'professor')
     search_fields = ('professor__nom', 'concepte')
+    date_hierarchy = 'data'
+
+@admin.register(DespesaNegoci)
+class DespesaNegociAdmin(AuditAdminMixin, admin.ModelAdmin):
+    list_display = ('data', 'concepte', 'categoria', 'periodicitat', 'te_factura', 'numero_factura', 'import_pagat', 'metode_pagament')
+    list_filter = ('categoria', 'periodicitat', 'te_factura', 'metode_pagament', 'data')
+    search_fields = ('concepte', 'proveidor', 'numero_factura', 'observacions')
     date_hierarchy = 'data'
 
 @admin.register(RegistreCanvi)

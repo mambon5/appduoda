@@ -1,7 +1,7 @@
 import datetime
 from django import forms
 from django.contrib.auth.models import User
-from .models import Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, Materia
+from .models import Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia
 
 class EmailVerificationForm(forms.Form):
     code = forms.CharField(max_length=6, label="Codi de verificació", widget=forms.TextInput(attrs={'class': 'form-control'}))
@@ -133,4 +133,31 @@ class PagamentProfessorForm(forms.ModelForm):
             'import_pagat': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
             'metode_pagament': forms.Select(attrs={'class': 'form-control'}),
             'concepte': forms.TextInput(attrs={'placeholder': "Ex: Salari novembre / Liquidació setmanal", 'class': 'form-control'}),
+        }
+
+
+class DespesaNegociForm(forms.ModelForm):
+    data = forms.DateField(
+        initial=datetime.date.today,
+        label="Data",
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'})
+    )
+
+    class Meta:
+        model = DespesaNegoci
+        fields = [
+            'concepte', 'categoria', 'periodicitat', 'import_pagat',
+            'data', 'metode_pagament', 'te_factura', 'numero_factura',
+            'proveidor', 'observacions',
+        ]
+        widgets = {
+            'concepte': forms.TextInput(attrs={'placeholder': "Ex: Lloguer local novembre / Factura aigua", 'class': 'form-control'}),
+            'categoria': forms.Select(attrs={'class': 'form-control'}),
+            'periodicitat': forms.Select(attrs={'class': 'form-control'}),
+            'import_pagat': forms.NumberInput(attrs={'step': '0.01', 'min': '0.01', 'class': 'form-control'}),
+            'metode_pagament': forms.Select(attrs={'class': 'form-control'}),
+            'te_factura': forms.CheckboxInput(attrs={'style': 'width: auto; margin-right: 0.5rem;'}),
+            'numero_factura': forms.TextInput(attrs={'placeholder': "Ex: F-2026-014 (si escau)", 'class': 'form-control'}),
+            'proveidor': forms.TextInput(attrs={'placeholder': "Ex: Aigües de Barcelona / Propietari", 'class': 'form-control'}),
+            'observacions': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Notes addicionals (opcional)...', 'class': 'form-control'}),
         }

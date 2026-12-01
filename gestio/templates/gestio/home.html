@@ -9,11 +9,11 @@
 </div>
 
 {% if user.is_authenticated %}
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+<div class="home-grid">
     <div class="card">
         <h3>Pares i Alumnes</h3>
         <p>Registra el teu alumne o realitza pagaments de forma ràpida i segura.</p>
-        <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+        <div style="margin-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
             <a href="{% url 'registro_alumne' %}" class="btn">Registrar Alumne</a>
             {% if user.is_staff %}
             <a href="{% url 'pagament_pares' %}" class="btn btn-gold">Pagar Classes</a>
@@ -24,7 +24,7 @@
     <div class="card">
         <h3>Professors</h3>
         <p>Gestiona les teves classes i fes el seguiment dels teus alumnes.</p>
-        <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+        <div style="margin-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
             <a href="{% url 'dashboard_profe' %}" class="btn">El meu Panell</a>
         </div>
     </div>
@@ -33,7 +33,7 @@
 <div class="card" style="max-width: 520px; margin: 0 auto;">
     <h3>Accés Professors</h3>
     <p>Inicia sessió per gestionar les teves classes, alumnes i pagaments.</p>
-    <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+    <div style="margin-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
         <a href="{% url 'login' %}" class="btn">Entrar</a>
         <a href="{% url 'registro_profe' %}" class="btn btn-secondary">Registre Profe</a>
     </div>

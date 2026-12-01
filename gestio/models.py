@@ -169,6 +169,46 @@ class PagamentProfessor(models.Model):
         return f"Pagament a Prof. {self.professor} - {self.import_pagat}€ ({self.data})"
 
 
+class DespesaNegoci(models.Model):
+    CATEGORIES = [
+        ('LLOGUER', 'Lloguer'),
+        ('SUBMINISTRAMENTS', 'Aigua / Llum / Internet'),
+        ('MATERIAL', 'Material / Manteniment'),
+        ('IMPOSTOS', 'Impostos / Gestoria'),
+        ('ALTRES', 'Altres despeses'),
+    ]
+    PERIODICITATS = [
+        ('PUNTUAL', 'Puntual'),
+        ('RECURRENT', 'Recurrent (periòdica)'),
+    ]
+    METODES = [
+        ('Transferencia', 'Transferència'),
+        ('Domiciliacio', 'Domiciliació bancària'),
+        ('Efectiu', 'Efectiu'),
+        ('Bizum', 'Bizum'),
+    ]
+    concepte = models.CharField(max_length=255)
+    categoria = models.CharField(max_length=20, choices=CATEGORIES, default='LLOGUER')
+    periodicitat = models.CharField(max_length=15, choices=PERIODICITATS, default='PUNTUAL')
+    te_factura = models.BooleanField(default=True, verbose_name="Té factura")
+    numero_factura = models.CharField(max_length=100, blank=True, null=True, verbose_name="Núm. factura")
+    proveidor = models.CharField(max_length=150, blank=True, null=True, verbose_name="Proveïdor")
+    data = models.DateField()
+    import_pagat = models.DecimalField(max_digits=10, decimal_places=2)
+    metode_pagament = models.CharField(max_length=50, choices=METODES, default='Transferencia')
+    observacions = models.TextField(blank=True, null=True)
+    registrat_per = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='despeses_registrades', null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Despesa del Negoci"
+        verbose_name_plural = "Despeses del Negoci"
+        ordering = ['-data', '-id']
+
+    def __str__(self):
+        factura_txt = "amb factura" if self.te_factura else "sense factura"
+        return f"{self.concepte} ({self.get_periodicitat_display()}, {factura_txt}) - {self.import_pagat}€"
+
+
 class RegistreCanvi(models.Model):
     ACCIONS = [
         ('EDITAT', 'Editat'),

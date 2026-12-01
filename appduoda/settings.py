@@ -28,7 +28,7 @@ SECRET_KEY = 'django-insecure-pb4ypaa*%jhol5el762b(13$$ec9opx0mrxgqiw!xn)g91f4r%
 # SECURITY WARNING: don't run with debug turned on in production!
 
 DEBUG = True
-ALLOWED_HOSTS = ["app2.nescolam.com", "localhost", "127.0.0.1"]
+ALLOWED_HOSTS = ["app2.nescolam.com", "localhost", "127.0.0.1","192.168.1.130"]
 
 
 # Application definition

@@ -58,10 +58,12 @@ def generar_liquidacio_pdf(ctx):
         ["Concepte", "Import"],
         ["Total Ingressos (Pagaments de pares)", f"{ctx['total_recaptat']:.2f} €"],
         ["Total Salaris Meritats (Classes fetes)", f"{ctx['total_cost_professors']:.2f} €"],
-        ["Total Despesa Pagada a Professors", f"{ctx['total_pagat_professors']:.2f} €"],
+        ["Total Salaris Pagats a Professors", f"{ctx['total_pagat_professors']:.2f} €"],
+        ["Total Despeses del Negoci (Lloguer, subministraments, etc.)", f"{ctx['total_despeses_negoci']:.2f} €"],
+        ["Despesa Total Pagada (Salaris + Negoci)", f"{ctx['total_despeses_empresa']:.2f} €"],
         ["Saldo Pendent de Pagar a Professors", f"{ctx['total_pendent_professors']:.2f} €"],
-        ["Marge Net (Ingressos - Salaris Meritats)", f"{ctx['marge_net']:.2f} €"],
-        ["Flux de Caixa (Ingressos - Despesa Pagada)", f"{ctx['flux_caixa']:.2f} €"],
+        ["Marge Net (Ingressos - Salaris Meritats - Despeses Negoci)", f"{ctx['marge_net']:.2f} €"],
+        ["Flux de Caixa (Ingressos - Despesa Total Pagada)", f"{ctx['flux_caixa']:.2f} €"],
     ]
     elements.append(_styled_table(resum_data, col_widths=[130 * mm, 50 * mm], align_right_cols=(1,)))
 
@@ -96,27 +98,49 @@ def generar_liquidacio_pdf(ctx):
         rec_rows.append(["No hi ha cobraments en aquest període", "0.00 €"])
     elements.append(_styled_table(rec_rows, col_widths=[130 * mm, 50 * mm], align_right_cols=(1,)))
 
-    # 4. Desglossament per Mes i Setmana
+    # 4. Despeses del Negoci
+    elements.append(Paragraph("4. Despeses del Negoci (Lloguer, Subministraments, etc.)", h2_style))
+    desp_rows = [["Data", "Concepte", "Categoria", "Periodicitat", "Factura", "Import"]]
+    for d in ctx.get('despeses_negoci', []):
+        factura_txt = f"Sí ({d.numero_factura})" if d.te_factura and d.numero_factura else ("Sí" if d.te_factura else "No")
+        desp_rows.append([
+            d.data.strftime('%d/%m/%Y'),
+            d.concepte,
+            d.get_categoria_display(),
+            d.get_periodicitat_display(),
+            factura_txt,
+            f"{d.import_pagat:.2f} €",
+        ])
+    if len(desp_rows) == 1:
+        desp_rows.append(["-", "Sense despeses del negoci en aquest període", "-", "-", "-", "0.00 €"])
+    elements.append(_styled_table(
+        desp_rows,
+        col_widths=[22 * mm, 56 * mm, 32 * mm, 26 * mm, 22 * mm, 22 * mm],
+        align_right_cols=(5,),
+    ))
+
+    # 5. Desglossament per Mes i Setmana
     for titol, rows in [
-        ("4. Desglossament Mensual", ctx['desglossament_mensual']),
-        ("5. Desglossament Setmanal", ctx['desglossament_setmanal']),
+        ("5. Desglossament Mensual", ctx['desglossament_mensual']),
+        ("6. Desglossament Setmanal", ctx['desglossament_setmanal']),
     ]:
         elements.append(Paragraph(titol, h2_style))
-        t_rows = [["Període", "Ingressos (Pares)", "Salaris Meritats", "Despesa Pagada", "Marge Net"]]
+        t_rows = [["Període", "Ingressos", "Salaris Merit.", "Salaris Pag.", "Desp. Negoci", "Marge Net"]]
         for r in rows:
             t_rows.append([
                 r['label'],
                 f"{r['ingressos']:.2f} €",
                 f"{r['meritat']:.2f} €",
                 f"{r['pagat']:.2f} €",
+                f"{r['despeses_negoci']:.2f} €",
                 f"{r['marge']:.2f} €",
             ])
         if len(t_rows) == 1:
-            t_rows.append(["Sense moviments", "0.00 €", "0.00 €", "0.00 €", "0.00 €"])
+            t_rows.append(["Sense moviments", "0.00 €", "0.00 €", "0.00 €", "0.00 €", "0.00 €"])
         elements.append(_styled_table(
             t_rows,
-            col_widths=[60 * mm, 30 * mm, 30 * mm, 30 * mm, 30 * mm],
-            align_right_cols=(1, 2, 3, 4),
+            col_widths=[50 * mm, 26 * mm, 26 * mm, 26 * mm, 26 * mm, 26 * mm],
+            align_right_cols=(1, 2, 3, 4, 5),
         ))
 
     elements.append(Spacer(1, 6 * mm))
