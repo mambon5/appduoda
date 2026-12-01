@@ -88,6 +88,17 @@ Un cop registrat (amb verificació per correu a `/registro/`) i loguejat a `/log
 
 ---
 
+## 5. Com integrar les classes i alumnes d'una altra base de dades
+
+La forma més neta i segura és crear una comanda de gestió de Django (ex. python manage.py importar_dades_antigues fitxer.csv) que llegeixi les dades antigues i les mapegi de manera idempotent (sense duplicats) als models Alumne, Professor i Classe (i PagamentAlumne si n'hi ha).
+
+Per preparar-te l'script d'importació exacte, necessito que em passis aquesta informació de la base de dades antiga:
+
+1. Format o motor: És un arxiu Excel/CSV, un dump SQL (MySQL/SQLite/PostgreSQL), o un JSON? (Pots adjuntar una mostra anonimitzada amb 3–5 files de cada taula).
+2. Estructura / columnes dels Alumnes: Quins camps tens (nom, cognoms, curs —i amb quin format, ex. "1r ESO" vs "1ESO"—, telèfon, nom/correu dels pares, matèries, hores pagades o saldo inicial).
+3. Estructura / columnes de les Classes: Com s'indica la data, hora d'inici, durada (en minuts o hores), professor, i com s'enllacen els alumnes (un alumne per fila o múltiples alumnes en una mateixa classe).
+4. Professors: Els professors de la BD antiga ja existeixen a l'app nova o també s'han de crear, i com es relacionen (per nom complet, email o ID)?
+
 ## ⚙️ Manteniment
 
 Si afegeixes nous camps als models:
