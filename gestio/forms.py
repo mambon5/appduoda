@@ -10,6 +10,7 @@ class ProfessorRegistrationForm(forms.ModelForm):
     username = forms.CharField(max_length=150, label="Nom d'usuari")
     password = forms.CharField(widget=forms.PasswordInput, label="Contrasenya")
     confirm_password = forms.CharField(widget=forms.PasswordInput, label="Confirma Contrasenya")
+    email = forms.EmailField(required=True, label="Email")
     materies = forms.ModelMultipleChoiceField(
         queryset=Materia.objects.all(),
         required=False,
@@ -20,6 +21,12 @@ class ProfessorRegistrationForm(forms.ModelForm):
     class Meta:
         model = Professor
         fields = ['nom', 'cognoms', 'email', 'telefon', 'adreca', 'materies']
+
+    def clean_username(self):
+        username = self.cleaned_data.get("username")
+        if username and User.objects.filter(username=username).exists():
+            raise forms.ValidationError("Aquest nom d'usuari ja està registrat.")
+        return username
 
     def clean(self):
         cleaned_data = super().clean()
@@ -108,8 +115,8 @@ class PagamentAlumneForm(forms.ModelForm):
         fields = ['alumnes', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament', 'concepte']
         widgets = {
             'tipus_pack': forms.Select(attrs={'id': 'id_tipus_pack', 'class': 'form-control'}),
-            'hores_pagades': forms.NumberInput(attrs={'id': 'id_hores_pagades', 'step': '0.5', 'class': 'form-control'}),
-            'import_pagat': forms.NumberInput(attrs={'id': 'id_import_pagat', 'step': '0.01', 'class': 'form-control'}),
+            'hores_pagades': forms.NumberInput(attrs={'id': 'id_hores_pagades', 'step': '0.5', 'min': '0.5', 'class': 'form-control'}),
+            'import_pagat': forms.NumberInput(attrs={'id': 'id_import_pagat', 'step': '0.01', 'min': '0.01', 'class': 'form-control'}),
             'metode_pagament': forms.Select(attrs={'class': 'form-control'}),
             'concepte': forms.TextInput(attrs={'placeholder': "Ex: Mensualitat abril", 'class': 'form-control'}),
         }
@@ -130,15 +137,33 @@ class PagamentProfessorForm(forms.ModelForm):
         fields = ['professor', 'data', 'import_pagat', 'metode_pagament', 'concepte']
         widgets = {
             'professor': forms.Select(attrs={'class': 'form-control'}),
-            'import_pagat': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+            'import_pagat': forms.NumberInput(attrs={'step': '0.01', 'min': '0.01', 'class': 'form-control'}),
             'metode_pagament': forms.Select(attrs={'class': 'form-control'}),
             'concepte': forms.TextInput(attrs={'placeholder': "Ex: Salari novembre / Liquidació setmanal", 'class': 'form-control'}),
         }
 
 
+class UserChoiceField(forms.ModelChoiceField):
+    """Mostra el nom complet del professor (si en té) juntament amb el nom d'usuari."""
+    def label_from_instance(self, obj):
+        prof = getattr(obj, 'professor_profile', None)
+        if prof:
+            return f"{prof.nom} {prof.cognoms} ({obj.username})"
+        full = obj.get_full_name()
+        return f"{full} ({obj.username})" if full else obj.username
+
+
 class DespesaNegociForm(forms.ModelForm):
+    pagat_per = UserChoiceField(
+        queryset=User.objects.filter(is_active=True).select_related('professor_profile').order_by('username'),
+        required=True,
+        label="Qui ha pagat",
+        empty_label="-- Selecciona qui ha pagat --",
+        widget=forms.Select(attrs={'class': 'form-control'}),
+    )
     data = forms.DateField(
         initial=datetime.date.today,
+        required=True,
         label="Data",
         widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'})
     )
@@ -146,7 +171,7 @@ class DespesaNegociForm(forms.ModelForm):
     class Meta:
         model = DespesaNegoci
         fields = [
-            'concepte', 'categoria', 'periodicitat', 'import_pagat',
+            'concepte', 'pagat_per', 'categoria', 'periodicitat', 'import_pagat',
             'data', 'metode_pagament', 'te_factura', 'numero_factura',
             'proveidor', 'observacions',
         ]

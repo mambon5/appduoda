@@ -441,7 +441,7 @@ def despeses_negoci_view(request):
     else:
         form = DespesaNegociForm()
 
-    despeses = DespesaNegoci.objects.all()
+    despeses = DespesaNegoci.objects.select_related('pagat_per', 'pagat_per__professor_profile').all()
     periodicitat_filtre = request.GET.get('periodicitat', '')
     factura_filtre = request.GET.get('factura', '')
     if periodicitat_filtre in ('PUNTUAL', 'RECURRENT'):
@@ -581,7 +581,7 @@ def _build_liquidacio_context(request):
     classes_all = list(Classe.objects.select_related('professor').prefetch_related('alumnes'))
     pag_alumnes_all = list(PagamentAlumne.objects.select_related('recaudador'))
     pag_profs_all = list(PagamentProfessor.objects.select_related('professor'))
-    despeses_all = list(DespesaNegoci.objects.all())
+    despeses_all = list(DespesaNegoci.objects.select_related('pagat_per', 'pagat_per__professor_profile').all())
 
     if start_date and end_date:
         classes_filt = [c for c in classes_all if start_date <= c.data <= end_date]

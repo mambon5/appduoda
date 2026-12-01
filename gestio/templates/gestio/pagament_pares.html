@@ -16,7 +16,7 @@
         {% csrf_token %}
 
         <div class="form-group">
-            <label for="{{ form.alumnes.id_for_label }}">Alumne(s)</label>
+            <label for="{{ form.alumnes.id_for_label }}">Alumne(s)<span class="req">*</span></label>
             {{ form.alumnes }}
             <small style="color: #64748b; display: block; margin-top: 0.25rem;">
                 Pots escriure per cercar i seleccionar un o múltiples alumnes.
@@ -26,13 +26,13 @@
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 220px;">
-                <label for="id_tipus_pack">Tipus de Pack / Modalitat</label>
+                <label for="id_tipus_pack">Tipus de Pack / Modalitat<span class="req">*</span></label>
                 {{ form.tipus_pack }}
                 {% if form.tipus_pack.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.tipus_pack.errors }}</div>{% endif %}
             </div>
 
             <div class="form-group" style="flex: 1; min-width: 150px;">
-                <label for="id_hores_pagades">Total hores pagades</label>
+                <label for="id_hores_pagades">Total hores pagades<span class="req">*</span></label>
                 {{ form.hores_pagades }}
                 {% if form.hores_pagades.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.hores_pagades.errors }}</div>{% endif %}
             </div>
@@ -40,20 +40,20 @@
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 180px;">
-                <label for="id_import_pagat">Import pagat (€)</label>
+                <label for="id_import_pagat">Import pagat (€)<span class="req">*</span></label>
                 {{ form.import_pagat }}
                 {% if form.import_pagat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_pagat.errors }}</div>{% endif %}
             </div>
 
             <div class="form-group" style="flex: 1; min-width: 180px;">
-                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament</label>
+                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament<span class="req">*</span></label>
                 {{ form.metode_pagament }}
                 {% if form.metode_pagament.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.metode_pagament.errors }}</div>{% endif %}
             </div>
         </div>
 
         <div class="form-group">
-            <label for="{{ form.data.id_for_label }}">Data del pagament</label>
+            <label for="{{ form.data.id_for_label }}">Data del pagament<span class="req">*</span></label>
             {{ form.data }}
             {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}
         </div>

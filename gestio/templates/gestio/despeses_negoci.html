@@ -13,20 +13,27 @@
 
     <form method="post">
         {% csrf_token %}
-        <div class="form-group">
-            <label for="{{ form.concepte.id_for_label }}">Concepte</label>
-            {{ form.concepte }}
-            {% if form.concepte.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.concepte.errors }}</div>{% endif %}
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.concepte.id_for_label }}">Concepte<span class="req">*</span></label>
+                {{ form.concepte }}
+                {% if form.concepte.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.concepte.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.pagat_per.id_for_label }}">Qui ha pagat<span class="req">*</span></label>
+                {{ form.pagat_per }}
+                {% if form.pagat_per.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.pagat_per.errors }}</div>{% endif %}
+            </div>
         </div>
 
         <div class="form-row">
             <div class="form-group">
-                <label for="{{ form.categoria.id_for_label }}">Categoria</label>
+                <label for="{{ form.categoria.id_for_label }}">Categoria<span class="req">*</span></label>
                 {{ form.categoria }}
                 {% if form.categoria.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.categoria.errors }}</div>{% endif %}
             </div>
             <div class="form-group">
-                <label for="{{ form.periodicitat.id_for_label }}">Periodicitat</label>
+                <label for="{{ form.periodicitat.id_for_label }}">Periodicitat<span class="req">*</span></label>
                 {{ form.periodicitat }}
                 {% if form.periodicitat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.periodicitat.errors }}</div>{% endif %}
             </div>
@@ -34,17 +41,17 @@
 
         <div class="form-row">
             <div class="form-group">
-                <label for="{{ form.import_pagat.id_for_label }}">Import (€)</label>
+                <label for="{{ form.import_pagat.id_for_label }}">Import (€)<span class="req">*</span></label>
                 {{ form.import_pagat }}
                 {% if form.import_pagat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_pagat.errors }}</div>{% endif %}
             </div>
             <div class="form-group">
-                <label for="{{ form.data.id_for_label }}">Data</label>
+                <label for="{{ form.data.id_for_label }}">Data<span class="req">*</span></label>
                 {{ form.data }}
                 {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}
             </div>
             <div class="form-group">
-                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament</label>
+                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament<span class="req">*</span></label>
                 {{ form.metode_pagament }}
                 {% if form.metode_pagament.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.metode_pagament.errors }}</div>{% endif %}
             </div>
@@ -95,6 +102,7 @@
                 <tr>
                     <th>Data</th>
                     <th>Concepte</th>
+                    <th>Pagat per</th>
                     <th>Tipus / Factura</th>
                     <th>Mètode</th>
                     <th style="text-align: right;">Import</th>
@@ -111,6 +119,7 @@
                             {{ d.get_categoria_display }}{% if d.proveidor %} · {{ d.proveidor }}{% endif %}
                         </small>
                     </td>
+                    <td>{{ d.nom_pagador }}</td>
                     <td style="font-size: 0.85rem;">
                         <span style="display: inline-block; background: #e0e7ff; color: var(--primary); padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-weight: 600;">
                             {{ d.get_periodicitat_display }}
@@ -137,7 +146,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" style="text-align: center; color: #64748b; padding: 2rem;">Encara no hi ha despeses del negoci registrades.</td>
+                    <td colspan="7" style="text-align: center; color: #64748b; padding: 2rem;">Encara no hi ha despeses del negoci registrades.</td>
                 </tr>
                 {% endfor %}
             </tbody>

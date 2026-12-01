@@ -161,6 +161,7 @@
                 <tr>
                     <th>Data</th>
                     <th>Concepte</th>
+                    <th>Pagat per</th>
                     <th>Periodicitat</th>
                     <th>Factura</th>
                     <th style="text-align: right;">Import</th>
@@ -171,13 +172,14 @@
                 <tr>
                     <td style="white-space: nowrap;">{{ d.data|date:"d/m/Y" }}</td>
                     <td><strong>{{ d.concepte }}</strong> <small style="color: #64748b;">({{ d.get_categoria_display }})</small></td>
+                    <td>{{ d.nom_pagador }}</td>
                     <td>{{ d.get_periodicitat_display }}</td>
                     <td>{% if d.te_factura %}Sí{% if d.numero_factura %} ({{ d.numero_factura }}){% endif %}{% else %}No{% endif %}</td>
                     <td style="text-align: right; font-weight: 700; color: #b91c1c; white-space: nowrap;">-{{ d.import_pagat|floatformat:2 }} €</td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="5" style="color: #64748b; text-align: center;">No hi ha despeses del negoci en aquest període.</td>
+                    <td colspan="6" style="color: #64748b; text-align: center;">No hi ha despeses del negoci en aquest període.</td>
                 </tr>
                 {% endfor %}
             </tbody>

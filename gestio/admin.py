@@ -109,9 +109,9 @@ class PagamentProfessorAdmin(AuditAdminMixin, admin.ModelAdmin):
 
 @admin.register(DespesaNegoci)
 class DespesaNegociAdmin(AuditAdminMixin, admin.ModelAdmin):
-    list_display = ('data', 'concepte', 'categoria', 'periodicitat', 'te_factura', 'numero_factura', 'import_pagat', 'metode_pagament')
-    list_filter = ('categoria', 'periodicitat', 'te_factura', 'metode_pagament', 'data')
-    search_fields = ('concepte', 'proveidor', 'numero_factura', 'observacions')
+    list_display = ('data', 'concepte', 'pagat_per', 'categoria', 'periodicitat', 'te_factura', 'numero_factura', 'import_pagat', 'metode_pagament')
+    list_filter = ('categoria', 'periodicitat', 'te_factura', 'metode_pagament', 'pagat_per', 'data')
+    search_fields = ('concepte', 'proveidor', 'numero_factura', 'observacions', 'pagat_per__username')
     date_hierarchy = 'data'
 
 @admin.register(RegistreCanvi)

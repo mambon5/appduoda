@@ -100,14 +100,14 @@ def generar_liquidacio_pdf(ctx):
 
     # 4. Despeses del Negoci
     elements.append(Paragraph("4. Despeses del Negoci (Lloguer, Subministraments, etc.)", h2_style))
-    desp_rows = [["Data", "Concepte", "Categoria", "Periodicitat", "Factura", "Import"]]
+    desp_rows = [["Data", "Concepte", "Pagat per", "Categoria / Tipus", "Factura", "Import"]]
     for d in ctx.get('despeses_negoci', []):
         factura_txt = f"Sí ({d.numero_factura})" if d.te_factura and d.numero_factura else ("Sí" if d.te_factura else "No")
         desp_rows.append([
             d.data.strftime('%d/%m/%Y'),
             d.concepte,
-            d.get_categoria_display(),
-            d.get_periodicitat_display(),
+            d.nom_pagador,
+            f"{d.get_categoria_display()} ({d.get_periodicitat_display()})",
             factura_txt,
             f"{d.import_pagat:.2f} €",
         ])
@@ -115,7 +115,7 @@ def generar_liquidacio_pdf(ctx):
         desp_rows.append(["-", "Sense despeses del negoci en aquest període", "-", "-", "-", "0.00 €"])
     elements.append(_styled_table(
         desp_rows,
-        col_widths=[22 * mm, 56 * mm, 32 * mm, 26 * mm, 22 * mm, 22 * mm],
+        col_widths=[20 * mm, 46 * mm, 30 * mm, 42 * mm, 20 * mm, 22 * mm],
         align_right_cols=(5,),
     ))
 

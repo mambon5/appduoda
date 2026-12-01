@@ -12,7 +12,10 @@ from gestio.models import (
     Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
     DespesaNegoci, RegistreCanvi
 )
-from gestio.forms import ClasseForm, PagamentAlumneForm
+from gestio.forms import (
+    ClasseForm, PagamentAlumneForm, ProfessorRegistrationForm,
+    AlumneRegistrationForm, PagamentProfessorForm, DespesaNegociForm
+)
 
 class ModelAndBusinessLogicTests(TestCase):
     def setUp(self):
@@ -595,6 +598,7 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         # Recurrent amb factura (lloguer)
         resp_lloguer = self.client.post(reverse('despeses_negoci'), {
             'concepte': 'Lloguer local octubre',
+            'pagat_per': self.admin_user.pk,
             'categoria': 'LLOGUER',
             'periodicitat': 'RECURRENT',
             'import_pagat': '200.00',
@@ -609,6 +613,7 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         # Puntual sense factura
         resp_aigua = self.client.post(reverse('despeses_negoci'), {
             'concepte': 'Garrafes aigua puntuals',
+            'pagat_per': self.user_prof.pk,
             'categoria': 'SUBMINISTRAMENTS',
             'periodicitat': 'PUNTUAL',
             'import_pagat': '30.00',
@@ -619,6 +624,8 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
 
         d_lloguer = DespesaNegoci.objects.get(concepte='Lloguer local octubre')
         d_aigua = DespesaNegoci.objects.get(concepte='Garrafes aigua puntuals')
+        self.assertEqual(d_lloguer.pagat_per, self.admin_user)
+        self.assertEqual(d_aigua.pagat_per, self.user_prof)
         self.assertTrue(d_lloguer.te_factura)
         self.assertEqual(d_lloguer.periodicitat, 'RECURRENT')
         self.assertFalse(d_aigua.te_factura)
@@ -627,15 +634,18 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         # Filtres a la llista de despeses
         resp_rec = self.client.get(reverse('despeses_negoci') + '?periodicitat=RECURRENT')
         self.assertContains(resp_rec, 'Lloguer local octubre')
+        self.assertContains(resp_rec, 'admin_exp')
         self.assertNotContains(resp_rec, 'Garrafes aigua puntuals')
 
         resp_no_fac = self.client.get(reverse('despeses_negoci') + '?factura=no')
         self.assertContains(resp_no_fac, 'Garrafes aigua puntuals')
+        self.assertContains(resp_no_fac, 'Marc Pla')
         self.assertNotContains(resp_no_fac, 'Lloguer local octubre')
 
         # Liquidació total: ingressos=500, salaris=15, despeses_negoci=230 -> despesa_total=245, marge=255, flux=255
         resp_liq = self.client.get(reverse('liquidacio'))
         self.assertEqual(resp_liq.status_code, 200)
+        self.assertContains(resp_liq, 'Marc Pla')
         self.assertEqual(resp_liq.context['total_despeses_negoci'], Decimal('230.00'))
         self.assertEqual(resp_liq.context['total_despeses_empresa'], Decimal('245.00'))
         self.assertEqual(resp_liq.context['marge_net'], Decimal('255.00'))
@@ -656,6 +666,7 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         # Editar i eliminar despesa -> registrat a RegistreCanvi
         self.client.post(reverse('editar_despesa_negoci', args=[d_aigua.pk]), {
             'concepte': 'Garrafes aigua puntuals',
+            'pagat_per': self.admin_user.pk,
             'categoria': 'SUBMINISTRAMENTS',
             'periodicitat': 'PUNTUAL',
             'import_pagat': '35.00',
@@ -667,3 +678,40 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.client.post(reverse('eliminar_despesa_negoci', args=[d_aigua.pk]))
         self.assertFalse(DespesaNegoci.objects.filter(pk=d_aigua.pk).exists())
         self.assertTrue(RegistreCanvi.objects.filter(model_nom='DespesaNegoci', objecte_id=d_aigua.pk, accio='ELIMINAT').exists())
+
+    def test_required_fields_across_all_forms(self):
+        # DespesaNegociForm: pagat_per, concepte, import_pagat, data obligatoris
+        despesa_empty = DespesaNegociForm(data={})
+        self.assertFalse(despesa_empty.is_valid())
+        for field in ('concepte', 'pagat_per', 'import_pagat', 'data', 'categoria', 'periodicitat', 'metode_pagament'):
+            self.assertIn(field, despesa_empty.errors)
+
+        # ProfessorRegistrationForm: username, password, confirm_password, nom, cognoms, email obligatoris
+        profe_empty = ProfessorRegistrationForm(data={})
+        self.assertFalse(profe_empty.is_valid())
+        for field in ('username', 'password', 'confirm_password', 'nom', 'cognoms', 'email'):
+            self.assertIn(field, profe_empty.errors)
+
+        # ClasseForm: alumnes, data, hora_inici, durada_minuts obligatoris
+        classe_empty = ClasseForm(data={})
+        self.assertFalse(classe_empty.is_valid())
+        for field in ('alumnes', 'data', 'hora_inici', 'durada_minuts'):
+            self.assertIn(field, classe_empty.errors)
+
+        # AlumneRegistrationForm: nom, cognoms, curs obligatoris
+        alumne_empty = AlumneRegistrationForm(data={})
+        self.assertFalse(alumne_empty.is_valid())
+        for field in ('nom', 'cognoms', 'curs'):
+            self.assertIn(field, alumne_empty.errors)
+
+        # PagamentAlumneForm: alumnes, data, tipus_pack, hores_pagades, import_pagat, metode_pagament obligatoris
+        pag_alumne_empty = PagamentAlumneForm(data={})
+        self.assertFalse(pag_alumne_empty.is_valid())
+        for field in ('alumnes', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament'):
+            self.assertIn(field, pag_alumne_empty.errors)
+
+        # PagamentProfessorForm: professor, data, import_pagat, metode_pagament obligatoris
+        pag_prof_empty = PagamentProfessorForm(data={})
+        self.assertFalse(pag_prof_empty.is_valid())
+        for field in ('professor', 'data', 'import_pagat', 'metode_pagament'):
+            self.assertIn(field, pag_prof_empty.errors)

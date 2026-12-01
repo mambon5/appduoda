@@ -197,12 +197,29 @@ class DespesaNegoci(models.Model):
     import_pagat = models.DecimalField(max_digits=10, decimal_places=2)
     metode_pagament = models.CharField(max_length=50, choices=METODES, default='Transferencia')
     observacions = models.TextField(blank=True, null=True)
+    pagat_per = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        related_name='despeses_pagades',
+        null=True,
+        blank=False,
+        verbose_name="Qui ha pagat",
+    )
     registrat_per = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='despeses_registrades', null=True, blank=True)
 
     class Meta:
         verbose_name = "Despesa del Negoci"
         verbose_name_plural = "Despeses del Negoci"
         ordering = ['-data', '-id']
+
+    @property
+    def nom_pagador(self):
+        if not self.pagat_per:
+            return "-"
+        prof = getattr(self.pagat_per, 'professor_profile', None)
+        if prof:
+            return f"{prof.nom} {prof.cognoms}"
+        return self.pagat_per.get_full_name() or self.pagat_per.username
 
     def __str__(self):
         factura_txt = "amb factura" if self.te_factura else "sense factura"

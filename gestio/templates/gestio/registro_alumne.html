@@ -12,12 +12,12 @@
         {% csrf_token %}
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 200px;">
-                <label for="{{ form.nom.id_for_label }}">Nom de l'alumne</label>
+                <label for="{{ form.nom.id_for_label }}">Nom de l'alumne<span class="req">*</span></label>
                 {{ form.nom }}
                 {% if form.nom.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.nom.errors }}</div>{% endif %}
             </div>
             <div class="form-group" style="flex: 1; min-width: 200px;">
-                <label for="{{ form.cognoms.id_for_label }}">Cognoms</label>
+                <label for="{{ form.cognoms.id_for_label }}">Cognoms<span class="req">*</span></label>
                 {{ form.cognoms }}
                 {% if form.cognoms.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.cognoms.errors }}</div>{% endif %}
             </div>
@@ -25,7 +25,7 @@
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 200px;">
-                <label for="{{ form.curs.id_for_label }}">Curs Escolar</label>
+                <label for="{{ form.curs.id_for_label }}">Curs Escolar<span class="req">*</span></label>
                 {{ form.curs }}
                 {% if form.curs.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.curs.errors }}</div>{% endif %}
             </div>

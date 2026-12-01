@@ -17,7 +17,7 @@
                 {{ field }} {{ field.label }}
             </label>
             {% else %}
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="req">*</span>{% endif %}</label>
             {{ field }}
             {% endif %}
             {% if field.help_text %}<small style="color: #64748b;">{{ field.help_text }}</small>{% endif %}

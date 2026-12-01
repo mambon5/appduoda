@@ -11,11 +11,11 @@
     <form method="post">
         {% csrf_token %}
         <div class="form-group">
-            <label for="username">Usuari</label>
+            <label for="username">Usuari<span class="req">*</span></label>
             <input type="text" name="username" id="username" required autofocus>
         </div>
         <div class="form-group">
-            <label for="password">Contrasenya</label>
+            <label for="password">Contrasenya<span class="req">*</span></label>
             <input type="password" name="password" id="password" required>
         </div>
         <div class="form-group" style="display: flex; align-items: center;">

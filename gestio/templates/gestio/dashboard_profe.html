@@ -20,23 +20,23 @@
     <form method="post">
         {% csrf_token %}
         <div class="form-group">
-            <label for="id_alumnes">Alumnes assistents (pots triar-ne diversos)</label>
+            <label for="id_alumnes">Alumnes assistents (pots triar-ne diversos)<span class="req">*</span></label>
             {{ form.alumnes }}
             {% if form.alumnes.errors %}<div style="color: #b91c1c; font-size: 0.85rem; margin-top: 0.25rem;">{{ form.alumnes.errors }}</div>{% endif %}
         </div>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 180px;">
-                <label for="id_data">Data</label>
+                <label for="id_data">Data<span class="req">*</span></label>
                 {{ form.data }}
                 {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}
             </div>
             <div class="form-group" style="flex: 1; min-width: 140px;">
-                <label for="id_hora_inici">Hora d'inici</label>
+                <label for="id_hora_inici">Hora d'inici<span class="req">*</span></label>
                 {{ form.hora_inici }}
                 {% if form.hora_inici.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.hora_inici.errors }}</div>{% endif %}
             </div>
             <div class="form-group" style="flex: 1; min-width: 160px;">
-                <label for="id_durada_minuts">Durada</label>
+                <label for="id_durada_minuts">Durada<span class="req">*</span></label>
                 {{ form.durada_minuts }}
                 {% if form.durada_minuts.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.durada_minuts.errors }}</div>{% endif %}
             </div>

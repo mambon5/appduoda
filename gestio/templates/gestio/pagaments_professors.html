@@ -14,24 +14,24 @@
     <form method="post">
         {% csrf_token %}
         <div class="form-group">
-            <label for="{{ form.professor.id_for_label }}">Professor</label>
+            <label for="{{ form.professor.id_for_label }}">Professor<span class="req">*</span></label>
             {{ form.professor }}
             {% if form.professor.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.professor.errors }}</div>{% endif %}
         </div>
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 180px;">
-                <label for="{{ form.import_pagat.id_for_label }}">Import pagat (€)</label>
+                <label for="{{ form.import_pagat.id_for_label }}">Import pagat (€)<span class="req">*</span></label>
                 {{ form.import_pagat }}
                 {% if form.import_pagat.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_pagat.errors }}</div>{% endif %}
             </div>
             <div class="form-group" style="flex: 1; min-width: 180px;">
-                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament</label>
+                <label for="{{ form.metode_pagament.id_for_label }}">Mètode de pagament<span class="req">*</span></label>
                 {{ form.metode_pagament }}
                 {% if form.metode_pagament.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.metode_pagament.errors }}</div>{% endif %}
             </div>
             <div class="form-group" style="flex: 1; min-width: 160px;">
-                <label for="{{ form.data.id_for_label }}">Data</label>
+                <label for="{{ form.data.id_for_label }}">Data<span class="req">*</span></label>
                 {{ form.data }}
                 {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}
             </div>
