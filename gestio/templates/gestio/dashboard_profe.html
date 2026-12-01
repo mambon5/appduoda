@@ -61,7 +61,8 @@
                     <th style="padding: 0.75rem; text-align: left;">Data i Hora</th>
                     <th style="padding: 0.75rem; text-align: left;">Alumnes assistents</th>
                     <th style="padding: 0.75rem; text-align: left;">Durada</th>
-                    <th style="padding: 0.75rem; text-align: right;">Cobrament calculat</th>
+                    <th style="padding: 0.75rem; text-align: right;">Cobrament</th>
+                    <th style="padding: 0.75rem; text-align: right;">Accions</th>
                 </tr>
             </thead>
             <tbody>
@@ -89,10 +90,17 @@
                     <td style="padding: 0.75rem; text-align: right; font-weight: 700; color: #166534; font-size: 1.05rem;">
                         {{ classe.cost_professor }}€
                     </td>
+                    <td style="padding: 0.75rem; text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_classe' classe.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                        <form method="post" action="{% url 'eliminar_classe' classe.id %}" style="display: inline;" onsubmit="return confirm('Segur que vols eliminar aquesta classe? Quedarà registrat a l\'historial.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                        </form>
+                    </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="4" style="padding: 2rem; text-align: center; color: #64748b;">
+                    <td colspan="5" style="padding: 2rem; text-align: center; color: #64748b;">
                         Encara no has registrat cap classe. Fes servir el formulari superior per començar!
                     </td>
                 </tr>

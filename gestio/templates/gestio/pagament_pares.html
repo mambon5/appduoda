@@ -2,10 +2,14 @@
 {% block title %}Pagament de Classes - Duoda Gestió{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width: 700px; margin: 0 auto;">
-    <h1>Pagament de Classes i Packs</h1>
+<div class="card" style="max-width: 700px; margin: 0 auto 2rem auto;">
+    <h1>{% if edit_mode %}Editar Pagament{% else %}Pagament de Classes i Packs{% endif %}</h1>
     <p style="color: #64748b; margin-top: -0.75rem; margin-bottom: 1.5rem;">
+        {% if edit_mode %}
+        Modifica les dades d'aquest pagament. El canvi quedarà enregistrat a l'historial.
+        {% else %}
         Registra el pagament d'hores o d'un pack mensual. Pots seleccionar més d'un alumne (per exemple, per a germans que comparteixen pagament).
+        {% endif %}
     </p>
 
     <form method="post" id="pagament-form">
@@ -64,11 +68,61 @@
             <div style="font-size: 0.9rem; color: #475569;" id="saldo-text"></div>
         </div>
 
-        <button type="submit" class="btn btn-gold" style="width: 100%; font-size: 1rem; padding: 0.85rem;">
-            Confirmar Pagament
-        </button>
+        <div style="display: flex; gap: 1rem;">
+            <button type="submit" class="btn btn-gold" style="flex: 1; font-size: 1rem; padding: 0.85rem;">
+                {% if edit_mode %}Guardar Canvis{% else %}Confirmar Pagament{% endif %}
+            </button>
+            {% if edit_mode %}
+            <a href="{% url 'pagament_pares' %}" class="btn btn-secondary" style="display: flex; align-items: center;">Cancel·lar</a>
+            {% endif %}
+        </div>
     </form>
 </div>
+
+{% if not edit_mode %}
+<div class="card">
+    <h3 style="margin-top: 0;">Últims pagaments registrats</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Alumne(s)</th>
+                    <th>Hores</th>
+                    <th>Import</th>
+                    <th>Mètode</th>
+                    <th style="text-align: right;">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in pagaments %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ p.data|date:"d/m/Y" }}</td>
+                    <td>
+                        {% for a in p.alumnes.all %}{{ a.nom }} {{ a.cognoms }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        {% if p.concepte %}<br><small style="color: #64748b;">{{ p.concepte }}</small>{% endif %}
+                    </td>
+                    <td>{{ p.hores_pagades }}h</td>
+                    <td style="font-weight: 700; color: #166534;">{{ p.import_pagat }}€</td>
+                    <td>{{ p.metode_pagament }}</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_pagament' p.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                        <form method="post" action="{% url 'eliminar_pagament' p.id %}" style="display: inline;" onsubmit="return confirm('Segur que vols eliminar aquest pagament? Quedarà registrat a l\'historial.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b;">No hi ha pagaments registrats encara.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

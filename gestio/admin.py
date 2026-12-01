@@ -1,5 +1,34 @@
 from django.contrib import admin
-from .models import Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor
+from .models import (
+    Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
+    RegistreCanvi, snapshot_object, registrar_canvi
+)
+
+class AuditAdminMixin:
+    """Registra automàticament les edicions i eliminacions fetes des de Django Admin."""
+    def save_model(self, request, obj, form, change):
+        if change and obj.pk:
+            db_obj = obj.__class__.objects.get(pk=obj.pk)
+            obj._audit_abans = snapshot_object(db_obj)
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if change and hasattr(form.instance, '_audit_abans'):
+            form.instance.refresh_from_db()
+            despres = snapshot_object(form.instance)
+            registrar_canvi(form.instance, 'EDITAT', request.user, form.instance._audit_abans, despres)
+
+    def delete_model(self, request, obj):
+        abans = snapshot_object(obj)
+        registrar_canvi(obj, 'ELIMINAT', request.user, abans)
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            abans = snapshot_object(obj)
+            registrar_canvi(obj, 'ELIMINAT', request.user, abans)
+        super().delete_queryset(request, queryset)
 
 @admin.register(Materia)
 class MateriaAdmin(admin.ModelAdmin):
@@ -7,7 +36,7 @@ class MateriaAdmin(admin.ModelAdmin):
     search_fields = ('nom',)
 
 @admin.register(Alumne)
-class AlumneAdmin(admin.ModelAdmin):
+class AlumneAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('nom', 'cognoms', 'curs', 'telefon', 'nom_pare', 'telefon_pare', 'preu_per_hora', 'saldo_hores', 'actiu')
     list_filter = ('actiu', 'curs')
     search_fields = ('nom', 'cognoms', 'nom_pare', 'telefon', 'telefon_pare')
@@ -24,7 +53,7 @@ class ProfessorAdmin(admin.ModelAdmin):
     filter_horizontal = ('materies',)
 
 @admin.register(Classe)
-class ClasseAdmin(admin.ModelAdmin):
+class ClasseAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('data', 'hora_inici', 'durada_minuts', 'professor', 'display_alumnes', 'num_alumnes', 'cost_professor')
     list_filter = ('data', 'professor')
     search_fields = ('professor__nom', 'professor__cognoms', 'alumnes__nom', 'alumnes__cognoms', 'comentaris')
@@ -44,7 +73,7 @@ class ClasseAdmin(admin.ModelAdmin):
     cost_professor.short_description = "Cost Professor"
 
 @admin.register(PagamentAlumne)
-class PagamentAlumneAdmin(admin.ModelAdmin):
+class PagamentAlumneAdmin(AuditAdminMixin, admin.ModelAdmin):
     list_display = ('display_alumnes', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament', 'recaudador')
     list_filter = ('data', 'tipus_pack', 'metode_pagament')
     search_fields = ('alumnes__nom', 'alumnes__cognoms', 'concepte')
@@ -61,3 +90,16 @@ class PagamentProfessorAdmin(admin.ModelAdmin):
     list_filter = ('data', 'metode_pagament', 'professor')
     search_fields = ('professor__nom', 'concepte')
     date_hierarchy = 'data'
+
+@admin.register(RegistreCanvi)
+class RegistreCanviAdmin(admin.ModelAdmin):
+    list_display = ('data', 'accio', 'model_nom', 'objecte_id', 'descripcio', 'usuari')
+    list_filter = ('accio', 'model_nom', 'usuari', 'data')
+    search_fields = ('descripcio', 'usuari__username', 'valors_anteriors', 'valors_nous')
+    readonly_fields = ('data', 'accio', 'model_nom', 'objecte_id', 'descripcio', 'usuari', 'valors_anteriors', 'valors_nous')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

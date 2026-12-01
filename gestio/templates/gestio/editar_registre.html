@@ -1,0 +1,34 @@
+{% extends 'gestio/base.html' %}
+{% block title %}{{ titol }} - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 700px; margin: 0 auto;">
+    <h1>{{ titol }}</h1>
+    <p style="color: #64748b; margin-top: -0.75rem; margin-bottom: 1.5rem;">
+        Els canvis realitzats quedaran enregistrats automàticament al registre de canvis.
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="form-group">
+            {% if field.field.widget.input_type == 'checkbox' %}
+            <label style="display: flex; align-items: center; cursor: pointer;">
+                {{ field }} {{ field.label }}
+            </label>
+            {% else %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% endif %}
+            {% if field.help_text %}<small style="color: #64748b;">{{ field.help_text }}</small>{% endif %}
+            {% if field.errors %}<div style="color: #b91c1c; font-size: 0.85rem; margin-top: 0.25rem;">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" style="flex: 1;">Guardar Canvis</button>
+            <a href="{% url cancel_url %}" class="btn btn-secondary" style="display: flex; align-items: center;">Cancel·lar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

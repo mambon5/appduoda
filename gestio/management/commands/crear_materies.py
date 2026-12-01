@@ -12,12 +12,16 @@ class Command(BaseCommand):
             'Anglès',
             'Català',
             'Castellà',
+            'Francès',
             'Biologia',
             'Història',
             'Geografia',
             'Filosofia',
             'Tecnologia',
             'Economia',
+            'Python',            
+            'Excel',
+            'Trading',
             'Reforç General'
         ]
 

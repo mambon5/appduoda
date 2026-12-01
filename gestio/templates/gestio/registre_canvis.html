@@ -1,0 +1,73 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Registre de Canvis - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <h1 style="margin: 0;">Registre de Canvis</h1>
+            <p style="color: #64748b; margin: 0.25rem 0 0 0;">
+                Historial d'edicions i eliminacions amb l'usuari responsable i la data.
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="{% url 'registre_canvis' %}" class="btn btn-sm {% if not model_filtre %}{% else %}btn-secondary{% endif %}">Tots</a>
+            <a href="?model=Alumne" class="btn btn-sm {% if model_filtre == 'Alumne' %}{% else %}btn-secondary{% endif %}">Alumnes</a>
+            <a href="?model=Classe" class="btn btn-sm {% if model_filtre == 'Classe' %}{% else %}btn-secondary{% endif %}">Classes</a>
+            <a href="?model=PagamentAlumne" class="btn btn-sm {% if model_filtre == 'PagamentAlumne' %}{% else %}btn-secondary{% endif %}">Pagaments</a>
+        </div>
+    </div>
+
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data i Hora</th>
+                    <th>Usuari</th>
+                    <th>Acció</th>
+                    <th>Element</th>
+                    <th>Valors anteriors / inicials</th>
+                    <th>Valors nous</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in canvis %}
+                <tr>
+                    <td style="white-space: nowrap; font-size: 0.85rem;">
+                        {{ c.data|date:"d/m/Y H:i" }}
+                    </td>
+                    <td><strong>{{ c.usuari.username|default:"Sistema" }}</strong></td>
+                    <td>
+                        {% if c.accio == 'ELIMINAT' %}
+                        <span style="background-color: #fee2e2; color: #991b1b; padding: 0.2rem 0.5rem; border-radius: 0.25rem; font-size: 0.8rem; font-weight: 700;">Eliminat</span>
+                        {% else %}
+                        <span style="background-color: #fef3c7; color: #92400e; padding: 0.2rem 0.5rem; border-radius: 0.25rem; font-size: 0.8rem; font-weight: 700;">Editat</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 0.9rem;">
+                        <strong>{{ c.model_nom }} #{{ c.objecte_id }}</strong><br>
+                        <small style="color: #64748b;">{{ c.descripcio }}</small>
+                    </td>
+                    <td style="font-size: 0.8rem; color: #475569;">
+                        {% for k, v in c.valors_anteriors.items %}
+                        <div><strong>{{ k }}:</strong> {{ v }}</div>
+                        {% endfor %}
+                    </td>
+                    <td style="font-size: 0.8rem; color: #166534;">
+                        {% for k, v in c.valors_nous.items %}
+                        <div><strong>{{ k }}:</strong> {{ v }}</div>
+                        {% empty %}
+                        <span style="color: #94a3b8;">-</span>
+                        {% endfor %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b; padding: 2rem;">No hi ha cap canvi registrat encara.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

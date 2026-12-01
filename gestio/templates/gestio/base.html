@@ -210,6 +210,26 @@
             background-color: white;
         }
 
+        input[type="checkbox"] {
+            width: auto;
+        }
+
+        .btn-sm {
+            padding: 0.35rem 0.7rem;
+            font-size: 0.8rem;
+            border-radius: 0.4rem;
+        }
+
+        .btn-danger {
+            background-color: #dc2626;
+            color: white;
+            box-shadow: none;
+        }
+
+        .btn-danger:hover {
+            background-color: #b91c1c;
+        }
+
         .alert {
             padding: 1rem 1.5rem;
             border-radius: 0.5rem;
@@ -307,8 +327,10 @@
         <div>
             {% if user.is_authenticated %}
             <a href="{% url 'dashboard_profe' %}">Panell Profe</a>
-            <a href="{% url 'pagament_pares' %}">Pagament Pares</a>
+            <a href="{% url 'llista_alumnes' %}">Alumnes</a>
+            <a href="{% url 'pagament_pares' %}">Pagaments</a>
             <a href="{% url 'registro_alumne' %}">Registre Alumne</a>
+            <a href="{% url 'registre_canvis' %}">Canvis</a>
             {% if user.is_staff %}
             <a href="{% url 'liquidacio' %}" style="color: var(--secondary);">Liquidació</a>
             {% endif %}

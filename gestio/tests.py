@@ -8,7 +8,7 @@ from decimal import Decimal
 import datetime
 import os
 import re
-from gestio.models import Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor
+from gestio.models import Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor, RegistreCanvi
 from gestio.forms import ClasseForm, PagamentAlumneForm
 
 class ModelAndBusinessLogicTests(TestCase):
@@ -271,3 +271,189 @@ class AuthAndAccessTests(TestCase):
         cookie_no_remember = resp_no_remember.cookies[settings.SESSION_COOKIE_NAME]
         self.assertEqual(cookie_no_remember['max-age'], '')
         self.assertTrue(self.client.session.get_expire_at_browser_close())
+
+
+@override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
+class EditAndAuditLogTests(TestCase):
+    def setUp(self):
+        self.mat_mates = Materia.objects.create(nom="Matemàtiques")
+        self.user_prof1 = User.objects.create_user(username="prof1", password="pw1")
+        self.prof1 = Professor.objects.create(user=self.user_prof1, nom="Marta", cognoms="Puig")
+        self.user_prof2 = User.objects.create_user(username="prof2", password="pw2")
+        self.prof2 = Professor.objects.create(user=self.user_prof2, nom="Jordi", cognoms="Vila")
+        self.staff_user = User.objects.create_superuser(username="admin_staff", password="pw3", email="admin@example.com")
+
+        self.alumne = Alumne.objects.create(
+            nom="Pol",
+            cognoms="Martí",
+            curs="2ESO",
+            nom_pare="Carme",
+            telefon_pare="600000001",
+            preu_per_hora=Decimal("15.00"),
+        )
+        self.alumne.materies.add(self.mat_mates)
+
+        self.classe = Classe.objects.create(
+            data=datetime.date(2026, 11, 20),
+            hora_inici=datetime.time(17, 0),
+            durada_minuts=60,
+            professor=self.prof1,
+            comentaris="Inicial",
+        )
+        self.classe.alumnes.add(self.alumne)
+
+        self.pagament = PagamentAlumne.objects.create(
+            recaudador=self.user_prof1,
+            data=datetime.date(2026, 11, 20),
+            tipus_pack="4",
+            hores_pagades=Decimal("4.00"),
+            import_pagat=Decimal("60.00"),
+            metode_pagament="Efectiu",
+            concepte="Pack novembre",
+        )
+        self.pagament.alumnes.add(self.alumne)
+
+    def test_professor_can_edit_alumne_and_logs_change(self):
+        self.client.force_login(self.user_prof1)
+        resp_list = self.client.get(reverse('llista_alumnes'))
+        self.assertEqual(resp_list.status_code, 200)
+        self.assertContains(resp_list, "Pol Martí")
+
+        resp_edit = self.client.post(reverse('editar_alumne', args=[self.alumne.pk]), {
+            'nom': 'Pol',
+            'cognoms': 'Martí Solé',
+            'curs': '3ESO',
+            'materies': [self.mat_mates.pk],
+            'telefon': '',
+            'nom_pare': 'Carme',
+            'telefon_pare': '699999999',
+            'email_pare': '',
+            'adreca': '',
+            'nom_centre': 'INS Prova',
+            'preu_per_hora': '99.00',  # Non-staff cannot alter price
+            'actiu': 'on',
+        })
+        self.assertRedirects(resp_edit, reverse('llista_alumnes'))
+
+        self.alumne.refresh_from_db()
+        self.assertEqual(self.alumne.cognoms, 'Martí Solé')
+        self.assertEqual(self.alumne.curs, '3ESO')
+        self.assertEqual(self.alumne.preu_per_hora, Decimal("15.00"))
+
+        log = RegistreCanvi.objects.get(model_nom='Alumne', objecte_id=self.alumne.pk)
+        self.assertEqual(log.accio, 'EDITAT')
+        self.assertEqual(log.usuari, self.user_prof1)
+        self.assertEqual(log.valors_anteriors['cognoms'], 'Martí')
+        self.assertEqual(log.valors_nous['cognoms'], 'Martí Solé')
+        self.assertEqual(log.valors_anteriors['curs'], '2ESO')
+        self.assertEqual(log.valors_nous['curs'], '3ESO')
+
+    def test_professor_can_edit_own_classe_and_keeps_only_latest_version(self):
+        self.client.force_login(self.user_prof1)
+        resp = self.client.post(reverse('editar_classe', args=[self.classe.pk]), {
+            'alumnes': [self.alumne.pk],
+            'data': '2026-11-20',
+            'hora_inici': '18:00',
+            'durada_minuts': '90',
+            'comentaris': 'Corregida hora i durada',
+        })
+        self.assertRedirects(resp, reverse('dashboard_profe'))
+        self.assertEqual(Classe.objects.count(), 1)
+
+        self.classe.refresh_from_db()
+        self.assertEqual(self.classe.durada_minuts, 90)
+        self.assertEqual(self.classe.hora_inici, datetime.time(18, 0))
+
+        log = RegistreCanvi.objects.get(model_nom='Classe', objecte_id=self.classe.pk)
+        self.assertEqual(log.accio, 'EDITAT')
+        self.assertEqual(log.usuari, self.user_prof1)
+        self.assertEqual(log.valors_anteriors['durada_minuts'], 60)
+        self.assertEqual(log.valors_nous['durada_minuts'], 90)
+
+    def test_other_professor_cannot_edit_or_delete_classe(self):
+        self.client.force_login(self.user_prof2)
+        resp_edit = self.client.post(reverse('editar_classe', args=[self.classe.pk]), {
+            'alumnes': [self.alumne.pk],
+            'data': '2026-11-20',
+            'hora_inici': '19:00',
+            'durada_minuts': '30',
+        })
+        self.assertRedirects(resp_edit, reverse('dashboard_profe'))
+        self.classe.refresh_from_db()
+        self.assertEqual(self.classe.durada_minuts, 60)
+
+        resp_del = self.client.post(reverse('eliminar_classe', args=[self.classe.pk]))
+        self.assertRedirects(resp_del, reverse('dashboard_profe'))
+        self.assertTrue(Classe.objects.filter(pk=self.classe.pk).exists())
+        self.assertFalse(RegistreCanvi.objects.filter(model_nom='Classe').exists())
+
+    def test_delete_classe_and_pagament_logs_initial_values_and_user(self):
+        self.client.force_login(self.user_prof1)
+        classe_id = self.classe.pk
+        resp_del_classe = self.client.post(reverse('eliminar_classe', args=[classe_id]))
+        self.assertRedirects(resp_del_classe, reverse('dashboard_profe'))
+        self.assertFalse(Classe.objects.filter(pk=classe_id).exists())
+
+        log_c = RegistreCanvi.objects.get(model_nom='Classe', objecte_id=classe_id, accio='ELIMINAT')
+        self.assertEqual(log_c.usuari, self.user_prof1)
+        self.assertEqual(log_c.valors_anteriors['durada_minuts'], 60)
+        self.assertEqual(log_c.valors_anteriors['comentaris'], 'Inicial')
+        self.assertIn(str(self.alumne), log_c.valors_anteriors['alumnes'])
+
+        pag_id = self.pagament.pk
+        resp_del_pag = self.client.post(reverse('eliminar_pagament', args=[pag_id]))
+        self.assertRedirects(resp_del_pag, reverse('pagament_pares'))
+        self.assertFalse(PagamentAlumne.objects.filter(pk=pag_id).exists())
+
+        log_p = RegistreCanvi.objects.get(model_nom='PagamentAlumne', objecte_id=pag_id, accio='ELIMINAT')
+        self.assertEqual(log_p.usuari, self.user_prof1)
+        self.assertEqual(log_p.valors_anteriors['import_pagat'], '60.00')
+        self.assertEqual(log_p.valors_anteriors['hores_pagades'], '4.00')
+        self.assertEqual(log_p.valors_anteriors['concepte'], 'Pack novembre')
+
+    def test_edit_pagament_keeps_latest_version_and_changelog_view_displays_who_and_when(self):
+        self.client.force_login(self.staff_user)
+        resp_edit = self.client.post(reverse('editar_pagament', args=[self.pagament.pk]), {
+            'alumnes': [self.alumne.pk],
+            'data': '2026-11-20',
+            'tipus_pack': '8',
+            'hores_pagades': '8.00',
+            'import_pagat': '110.00',
+            'metode_pagament': 'Bizum',
+            'concepte': 'Pack ampliat',
+        })
+        self.assertRedirects(resp_edit, reverse('pagament_pares'))
+        self.assertEqual(PagamentAlumne.objects.count(), 1)
+        self.pagament.refresh_from_db()
+        self.assertEqual(self.pagament.import_pagat, Decimal("110.00"))
+
+        resp_log = self.client.get(reverse('registre_canvis') + '?model=PagamentAlumne')
+        self.assertEqual(resp_log.status_code, 200)
+        self.assertContains(resp_log, "admin_staff")
+        self.assertContains(resp_log, "110.00")
+        self.assertContains(resp_log, "60.00")
+
+    def test_admin_edit_and_delete_are_audited(self):
+        self.client.force_login(self.staff_user)
+        admin_edit_url = reverse('admin:gestio_classe_change', args=[self.classe.pk])
+        resp = self.client.post(admin_edit_url, {
+            'data': '2026-11-21',
+            'hora_inici': '17:00:00',
+            'durada_minuts': 120,
+            'professor': self.prof1.pk,
+            'alumnes': [self.alumne.pk],
+            'comentaris': 'Editat des de admin',
+        })
+        self.assertEqual(resp.status_code, 302)
+        log = RegistreCanvi.objects.get(model_nom='Classe', objecte_id=self.classe.pk, accio='EDITAT')
+        self.assertEqual(log.usuari, self.staff_user)
+        self.assertEqual(log.valors_anteriors['durada_minuts'], 60)
+        self.assertEqual(log.valors_nous['durada_minuts'], 120)
+
+        admin_del_url = reverse('admin:gestio_classe_delete', args=[self.classe.pk])
+        resp_del = self.client.post(admin_del_url, {'post': 'yes'})
+        self.assertEqual(resp_del.status_code, 302)
+        self.assertFalse(Classe.objects.filter(pk=self.classe.pk).exists())
+        log_del = RegistreCanvi.objects.get(model_nom='Classe', objecte_id=self.classe.pk, accio='ELIMINAT')
+        self.assertEqual(log_del.usuari, self.staff_user)
+        self.assertEqual(log_del.valors_anteriors['comentaris'], 'Editat des de admin')

@@ -158,3 +158,69 @@ class PagamentProfessor(models.Model):
 
     def __str__(self):
         return f"Pagament a Prof. {self.professor} - {self.import_pagat}€ ({self.data})"
+
+
+class RegistreCanvi(models.Model):
+    ACCIONS = [
+        ('EDITAT', 'Editat'),
+        ('ELIMINAT', 'Eliminat'),
+    ]
+    model_nom = models.CharField(max_length=50)
+    objecte_id = models.PositiveIntegerField()
+    descripcio = models.CharField(max_length=255)
+    accio = models.CharField(max_length=10, choices=ACCIONS)
+    usuari = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    data = models.DateTimeField(auto_now_add=True)
+    valors_anteriors = models.JSONField(default=dict)
+    valors_nous = models.JSONField(default=dict, blank=True, null=True)
+
+    class Meta:
+        verbose_name = "Registre de Canvi"
+        verbose_name_plural = "Registre de Canvis"
+        ordering = ['-data']
+
+    def __str__(self):
+        qui = self.usuari.username if self.usuari else "Sistema"
+        return f"[{self.get_accio_display()}] {self.model_nom} #{self.objecte_id} per {qui}"
+
+
+def snapshot_object(obj):
+    """Captura els valors actuals d'un objecte (camps escalars i M2M) en format JSON."""
+    data = {}
+    for f in obj._meta.fields:
+        if f.name == 'id':
+            continue
+        val = getattr(obj, f.name)
+        if isinstance(val, models.Model):
+            data[f.name] = str(val)
+        elif hasattr(val, 'isoformat'):
+            data[f.name] = val.isoformat()
+        elif isinstance(val, Decimal):
+            data[f.name] = str(val)
+        else:
+            data[f.name] = val
+    for f in obj._meta.many_to_many:
+        data[f.name] = [str(x) for x in getattr(obj, f.name).all()]
+    return data
+
+
+def registrar_canvi(obj, accio, usuari, abans, despres=None):
+    """Guarda un registre de canvi només amb els camps modificats (o tots els inicials si s'elimina)."""
+    if accio == 'EDITAT' and despres is not None:
+        canvis_abans = {k: abans[k] for k in abans if abans[k] != despres.get(k)}
+        canvis_nous = {k: despres[k] for k in despres if abans.get(k) != despres[k]}
+        if not canvis_abans:
+            return None
+        valors_anteriors, valors_nous = canvis_abans, canvis_nous
+    else:
+        valors_anteriors, valors_nous = abans, {}
+
+    return RegistreCanvi.objects.create(
+        model_nom=obj.__class__.__name__,
+        objecte_id=obj.pk,
+        descripcio=str(obj)[:255],
+        accio=accio,
+        usuari=usuari if (usuari and usuari.is_authenticated) else None,
+        valors_anteriors=valors_anteriors,
+        valors_nous=valors_nous,
+    )

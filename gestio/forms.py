@@ -42,6 +42,8 @@ class ClasseForm(forms.ModelForm):
         (60, '1 hora (60 min)'),
         (90, '1h 30m (90 min)'),
         (120, '2 hores (120 min)'),
+        (150, '2h 30m (150 min)'),
+        (180, '3 hores (180 min)'),
     ]
     durada_minuts = forms.ChoiceField(
         choices=DURADA_CHOICES,
@@ -52,11 +54,11 @@ class ClasseForm(forms.ModelForm):
     data = forms.DateField(
         initial=datetime.date.today,
         label="Data",
-        widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'})
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'})
     )
     hora_inici = forms.TimeField(
         label="Hora d'inici",
-        widget=forms.TimeInput(attrs={'type': 'time', 'class': 'form-control'})
+        widget=forms.TimeInput(format='%H:%M', attrs={'type': 'time', 'class': 'form-control'})
     )
 
     class Meta:
@@ -81,6 +83,14 @@ class AlumneRegistrationForm(forms.ModelForm):
             'curs': forms.Select(attrs={'class': 'form-control'}),
         }
 
+class AlumneEditForm(AlumneRegistrationForm):
+    class Meta(AlumneRegistrationForm.Meta):
+        fields = AlumneRegistrationForm.Meta.fields + ['preu_per_hora', 'actiu']
+        widgets = {
+            'curs': forms.Select(attrs={'class': 'form-control'}),
+            'actiu': forms.CheckboxInput(attrs={'style': 'width: auto; margin-right: 0.5rem;'}),
+        }
+
 class PagamentAlumneForm(forms.ModelForm):
     alumnes = forms.ModelMultipleChoiceField(
         queryset=Alumne.objects.filter(actiu=True),
@@ -90,7 +100,7 @@ class PagamentAlumneForm(forms.ModelForm):
     data = forms.DateField(
         initial=datetime.date.today,
         label="Data del pagament",
-        widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'})
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'})
     )
 
     class Meta:

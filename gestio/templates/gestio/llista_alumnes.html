@@ -1,0 +1,66 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Alumnes - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <h1 style="margin: 0;">Llista d'Alumnes</h1>
+            <p style="color: #64748b; margin: 0.25rem 0 0 0;">Consulta o edita les dades dels alumnes registrats.</p>
+        </div>
+        <a href="{% url 'registro_alumne' %}" class="btn">+ Nou Alumne</a>
+    </div>
+
+    <form method="get" style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+        <input type="text" name="q" value="{{ q }}" placeholder="Cercar per nom, cognoms o nom del pare/mare..." style="flex: 1;">
+        <button type="submit" class="btn btn-secondary">Cercar</button>
+        {% if q %}
+        <a href="{% url 'llista_alumnes' %}" class="btn btn-secondary">Netejar</a>
+        {% endif %}
+    </form>
+
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Alumne</th>
+                    <th>Curs</th>
+                    <th>Matèries</th>
+                    <th>Contacte Pare/Mare</th>
+                    <th style="text-align: right;">Saldo hores</th>
+                    <th style="text-align: right;">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alumnes %}
+                <tr {% if not a.actiu %}style="opacity: 0.6;"{% endif %}>
+                    <td>
+                        <strong>{{ a.nom }} {{ a.cognoms }}</strong>
+                        {% if not a.actiu %}<small style="color: #b91c1c;"> (Inactiu)</small>{% endif %}
+                        {% if a.nom_centre %}<br><small style="color: #64748b;">{{ a.nom_centre }}</small>{% endif %}
+                    </td>
+                    <td>{{ a.get_curs_display }}</td>
+                    <td>
+                        {% for m in a.materies.all %}{{ m.nom }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color: #94a3b8;">-</span>{% endfor %}
+                    </td>
+                    <td>
+                        {% if a.nom_pare %}{{ a.nom_pare }}<br>{% endif %}
+                        <small style="color: #64748b;">{{ a.telefon_pare|default:a.telefon|default:"-" }}</small>
+                    </td>
+                    <td style="text-align: right; font-weight: 700; color: {% if a.saldo_hores < 0 %}#b91c1c{% else %}#166534{% endif %};">
+                        {{ a.saldo_hores }} h
+                    </td>
+                    <td style="text-align: right;">
+                        <a href="{% url 'editar_alumne' a.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b; padding: 2rem;">No s'han trobat alumnes.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

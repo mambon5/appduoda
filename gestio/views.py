@@ -1,13 +1,19 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.conf import settings
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.mail import send_mail
-from django.db.models import Sum, QuerySet
-from .models import Professor, Classe, Alumne, PagamentAlumne, Materia
-from .forms import ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm, AlumneRegistrationForm, EmailVerificationForm
+from django.db.models import Sum, QuerySet, Q
+from .models import (
+    Professor, Classe, Alumne, PagamentAlumne, Materia,
+    RegistreCanvi, snapshot_object, registrar_canvi
+)
+from .forms import (
+    ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm,
+    AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
+)
 from django.contrib.auth.models import User
 from decimal import Decimal
 from datetime import date
@@ -210,14 +216,140 @@ def pagament_pares_view(request):
             form.save_m2m()
             alumnes_noms = ", ".join([a.nom for a in pagament.alumnes.all()])
             messages.success(request, f"Gràcies! Pagament de {pagament.import_pagat}€ ({pagament.hores_pagades}h) registrat correctament per a: {alumnes_noms}.")
-            return redirect('home')
+            return redirect('pagament_pares')
     else:
         form = PagamentAlumneForm()
 
-    alumnes = Alumne.objects.filter(actiu=True)
+    pagaments = PagamentAlumne.objects.prefetch_related('alumnes').select_related('recaudador').order_by('-data', '-id')
+    if not request.user.is_staff:
+        pagaments = pagaments.filter(recaudador=request.user)
+
     return render(request, 'gestio/pagament_pares.html', {
         'form': form,
-        'alumnes': alumnes
+        'pagaments': pagaments[:25],
+    })
+
+
+def _save_with_audit(form, user, obj):
+    """Guarda l'objecte editat i registra els camps modificats al log."""
+    abans = snapshot_object(obj.__class__.objects.get(pk=obj.pk))
+    updated = form.save()
+    updated.refresh_from_db()
+    despres = snapshot_object(updated)
+    registrar_canvi(updated, 'EDITAT', user, abans, despres)
+    return updated
+
+
+def _delete_with_audit(obj, user):
+    """Registra els valors inicials al log i elimina l'objecte."""
+    abans = snapshot_object(obj)
+    registrar_canvi(obj, 'ELIMINAT', user, abans)
+    obj.delete()
+
+
+@login_required
+def llista_alumnes_view(request):
+    q = request.GET.get('q', '').strip()
+    alumnes = Alumne.objects.prefetch_related('materies', 'pagaments', 'classes').order_by('-actiu', 'nom', 'cognoms')
+    if q:
+        alumnes = alumnes.filter(Q(nom__icontains=q) | Q(cognoms__icontains=q) | Q(nom_pare__icontains=q))
+    return render(request, 'gestio/llista_alumnes.html', {'alumnes': alumnes, 'q': q})
+
+
+@login_required
+def editar_alumne_view(request, pk):
+    alumne = get_object_or_404(Alumne, pk=pk)
+    form = AlumneEditForm(request.POST or None, instance=alumne)
+    if not request.user.is_staff:
+        form.fields.pop('preu_per_hora', None)
+
+    if request.method == 'POST' and form.is_valid():
+        _save_with_audit(form, request.user, alumne)
+        messages.success(request, f"Dades de l'alumne {alumne.nom} {alumne.cognoms} actualitzades.")
+        return redirect('llista_alumnes')
+
+    return render(request, 'gestio/editar_registre.html', {
+        'form': form,
+        'titol': f"Editar Alumne: {alumne.nom} {alumne.cognoms}",
+        'cancel_url': 'llista_alumnes',
+    })
+
+
+@login_required
+def editar_classe_view(request, pk):
+    classe = get_object_or_404(Classe, pk=pk)
+    if not request.user.is_staff and classe.professor.user != request.user:
+        messages.error(request, "Només pots editar les classes que has registrat tu.")
+        return redirect('dashboard_profe')
+
+    form = ClasseForm(request.POST or None, instance=classe)
+    if request.method == 'POST' and form.is_valid():
+        _save_with_audit(form, request.user, classe)
+        messages.success(request, "Classe actualitzada correctament.")
+        return redirect('dashboard_profe')
+
+    return render(request, 'gestio/editar_registre.html', {
+        'form': form,
+        'titol': f"Editar Classe ({classe.data.strftime('%d/%m/%Y')})",
+        'cancel_url': 'dashboard_profe',
+    })
+
+
+@login_required
+def eliminar_classe_view(request, pk):
+    classe = get_object_or_404(Classe, pk=pk)
+    if not request.user.is_staff and classe.professor.user != request.user:
+        messages.error(request, "Només pots eliminar les classes que has registrat tu.")
+        return redirect('dashboard_profe')
+
+    if request.method == 'POST':
+        _delete_with_audit(classe, request.user)
+        messages.success(request, "Classe eliminada. Els valors s'han desat al registre de canvis.")
+    return redirect('dashboard_profe')
+
+
+@login_required
+def editar_pagament_view(request, pk):
+    pagament = get_object_or_404(PagamentAlumne, pk=pk)
+    if not request.user.is_staff and pagament.recaudador != request.user:
+        messages.error(request, "Només pots editar els pagaments que has registrat tu.")
+        return redirect('pagament_pares')
+
+    form = PagamentAlumneForm(request.POST or None, instance=pagament)
+    if request.method == 'POST' and form.is_valid():
+        _save_with_audit(form, request.user, pagament)
+        messages.success(request, "Pagament actualitzat correctament.")
+        return redirect('pagament_pares')
+
+    return render(request, 'gestio/pagament_pares.html', {
+        'form': form,
+        'edit_mode': True,
+        'pagament': pagament,
+    })
+
+
+@login_required
+def eliminar_pagament_view(request, pk):
+    pagament = get_object_or_404(PagamentAlumne, pk=pk)
+    if not request.user.is_staff and pagament.recaudador != request.user:
+        messages.error(request, "Només pots eliminar els pagaments que has registrat tu.")
+        return redirect('pagament_pares')
+
+    if request.method == 'POST':
+        _delete_with_audit(pagament, request.user)
+        messages.success(request, "Pagament eliminat. Els valors s'han desat al registre de canvis.")
+    return redirect('pagament_pares')
+
+
+@login_required
+def registre_canvis_view(request):
+    model_filtre = request.GET.get('model', '')
+    canvis = RegistreCanvi.objects.select_related('usuari').all()
+    if model_filtre:
+        canvis = canvis.filter(model_nom=model_filtre)
+    return render(request, 'gestio/registre_canvis.html', {
+        'canvis': canvis[:100],
+        'model_filtre': model_filtre,
     })
 
 @login_required
