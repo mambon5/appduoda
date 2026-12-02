@@ -18,6 +18,7 @@ class Command(BaseCommand):
             'Geografia',
             'Filosofia',
             'Tecnologia',
+            'Música',
             'Economia',
             'Python',            
             'Excel',
