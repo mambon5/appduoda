@@ -20,3 +20,5 @@ Ha de poder:
 6. Que es puguin posar també els pagaments que fem de lloguer, aigua, recurrents i puntuals, amb factura i sense que anem fent com a gastsos de tenir el negoci funcionanent. Comptarien com els salaris, com a gast de l'empresa
 7. el menu superior desde el mobil no es veu bé, etan tots els titols compactats i no es pot clicar bé. A part la pantalla surt tallada desde el mobil, no es responsive i no s'adapta al tamany del mobil.
 8. el mateix amb els menus que veu el superadmin, estan tots apilotonats a dalt si mira desde el mobil. S'hauria de separar els menus en submenus perque al mobil no es vegin tant apretats. Al ordinador es pot manteir igual que està ara
+
+
