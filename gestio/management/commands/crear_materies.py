@@ -19,7 +19,7 @@ class Command(BaseCommand):
             'Filosofia',
             'Tecnologia',
             'Música',
-            'filosofia de la democràcia'
+            'filosofia de la democràcia',
             'Economia',
             'Python',            
             'Excel',
