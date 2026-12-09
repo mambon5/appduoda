@@ -6,13 +6,14 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.mail import send_mail
-from django.db.models import Sum, QuerySet, Q
+from django.db.models import Sum, Min, Value, DateField, QuerySet, Q
+from django.db.models.functions import Coalesce
 from .models import (
     Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia,
     RegistreCanvi, snapshot_object, registrar_canvi
 )
 from .forms import (
-    ProfessorRegistrationForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
+    ProfessorRegistrationForm, ProfessorEditForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
     DespesaNegociForm, AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
 )
 from .pdf_utils import generar_liquidacio_pdf
@@ -21,6 +22,7 @@ from decimal import Decimal
 from datetime import date
 from collections import defaultdict
 import calendar
+import json
 import os
 import random
 
@@ -171,12 +173,20 @@ def verify_email_view(request):
         
     return render(request, 'gestio/verify_email.html', {'form': form})
 
+MESOS_CA = {
+    1: 'Gener', 2: 'Febrer', 3: 'Març', 4: 'Abril',
+    5: 'Maig', 6: 'Juny', 7: 'Juliol', 8: 'Agost',
+    9: 'Setembre', 10: 'Octubre', 11: 'Novembre', 12: 'Desembre',
+}
+
+
 def _month_key(d):
     return d.strftime('%Y-%m')
 
 
 def _month_label(k):
-    return f"{k[5:7]}/{k[:4]}"
+    y, m = map(int, k.split('-'))
+    return f"{MESOS_CA[m]} {y}"
 
 
 def _week_key(d):
@@ -186,7 +196,11 @@ def _week_key(d):
 
 def _week_label(k):
     y, w = map(int, k.split('-W'))
-    return f"Setm. {w:02d}/{y} ({date.fromisocalendar(y, w, 1):%d/%m} - {date.fromisocalendar(y, w, 7):%d/%m})"
+    d_ini = date.fromisocalendar(y, w, 1)
+    d_fi = date.fromisocalendar(y, w, 7)
+    d_ref = date.fromisocalendar(y, w, 4)
+    ordinal = f"{(d_ref.day - 1) // 7 + 1}a"
+    return f"{ordinal} {MESOS_CA[d_ref.month]} {d_ref.year} ({d_ini:%d/%m} - {d_fi:%d/%m})"
 
 
 def _group_professor_by_period(classes, pagaments_rebuts, key_fn, label_fn):
@@ -575,30 +589,35 @@ def toggle_professor_admin_view(request, pk):
 
 def _parse_period_filter(request):
     today = date.today()
-    periode = request.GET.get('periode', 'tot')
+    periode = request.GET.get('periode', 'any')
+    any_sel = request.GET.get('any') or str(today.year)
     mes = request.GET.get('mes') or today.strftime('%Y-%m')
-    iso = today.isocalendar()
-    setmana = request.GET.get('setmana') or f"{iso.year}-W{iso.week:02d}"
+    setmana = request.GET.get('setmana') or _week_key(today)
     start_date = end_date = None
     periode_label = "Tot l'historial"
 
     try:
-        if periode == 'mes' and '-' in mes:
+        if periode == 'any':
+            y = int(any_sel)
+            start_date = date(y, 1, 1)
+            end_date = date(y, 12, 31)
+            periode_label = f"Any {y}"
+        elif periode == 'mes' and '-' in mes:
             y, m = map(int, mes.split('-'))
             start_date = date(y, m, 1)
             end_date = date(y, m, calendar.monthrange(y, m)[1])
-            periode_label = f"Mes {m:02d}/{y}"
+            periode_label = _month_label(mes)
         elif periode == 'setmana' and '-W' in setmana:
             y, w = map(int, setmana.split('-W'))
             start_date = date.fromisocalendar(y, w, 1)
             end_date = date.fromisocalendar(y, w, 7)
-            periode_label = f"Setmana {w:02d}/{y} ({start_date:%d/%m/%Y} - {end_date:%d/%m/%Y})"
+            periode_label = _week_label(setmana)
         else:
             periode = 'tot'
     except ValueError:
         periode = 'tot'
 
-    return periode, mes, setmana, start_date, end_date, periode_label
+    return periode, any_sel, mes, setmana, start_date, end_date, periode_label
 
 
 def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, despeses_all, key_fn, label_fn):
@@ -607,13 +626,19 @@ def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, despeses_all, 
         'meritat': Decimal('0.00'),
         'pagat': Decimal('0.00'),
         'despeses_negoci': Decimal('0.00'),
+        'by_prof': defaultdict(lambda: {'meritat': Decimal('0.00'), 'pagat': Decimal('0.00')}),
     })
     for p in pag_alumnes_all:
         buckets[key_fn(p.data)]['ingressos'] += p.import_pagat
     for c in classes_all:
-        buckets[key_fn(c.data)]['meritat'] += Decimal(str(c.cost_professor))
+        b = buckets[key_fn(c.data)]
+        cost = Decimal(str(c.cost_professor))
+        b['meritat'] += cost
+        b['by_prof'][str(c.professor_id)]['meritat'] += cost
     for pp in pag_profs_all:
-        buckets[key_fn(pp.data)]['pagat'] += pp.import_pagat
+        b = buckets[key_fn(pp.data)]
+        b['pagat'] += pp.import_pagat
+        b['by_prof'][str(pp.professor_id)]['pagat'] += pp.import_pagat
     for d in despeses_all:
         buckets[key_fn(d.data)]['despeses_negoci'] += d.import_pagat
 
@@ -621,6 +646,10 @@ def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, despeses_all, 
     for key in sorted(buckets.keys(), reverse=True):
         b = buckets[key]
         despesa_total_pagada = b['pagat'] + b['despeses_negoci']
+        by_prof_json = json.dumps({
+            pid: {'meritat': float(vals['meritat']), 'pagat': float(vals['pagat'])}
+            for pid, vals in b['by_prof'].items()
+        })
         rows.append({
             'key': key,
             'label': label_fn(key),
@@ -631,17 +660,29 @@ def _group_by_period(classes_all, pag_alumnes_all, pag_profs_all, despeses_all, 
             'despesa_total': despesa_total_pagada,
             'marge': b['ingressos'] - b['meritat'] - b['despeses_negoci'],
             'flux': b['ingressos'] - despesa_total_pagada,
+            'prof_breakdown_json': by_prof_json,
         })
     return rows
 
 
 def _build_liquidacio_context(request):
-    periode, mes, setmana, start_date, end_date, periode_label = _parse_period_filter(request)
+    periode, any_sel, mes, setmana, start_date, end_date, periode_label = _parse_period_filter(request)
 
     classes_all = list(Classe.objects.select_related('professor').prefetch_related('alumnes'))
     pag_alumnes_all = list(PagamentAlumne.objects.select_related('recaudador'))
     pag_profs_all = list(PagamentProfessor.objects.select_related('professor'))
     despeses_all = list(DespesaNegoci.objects.select_related('pagat_per', 'pagat_per__professor_profile').all())
+
+    totes_dates = (
+        [date.today()]
+        + [c.data for c in classes_all]
+        + [p.data for p in pag_alumnes_all]
+        + [pp.data for pp in pag_profs_all]
+        + [d.data for d in despeses_all]
+    )
+    anys_disponibles = sorted({str(d.year) for d in totes_dates}, reverse=True)
+    mesos_disponibles = [{'key': k, 'label': _month_label(k)} for k in sorted({_month_key(d) for d in totes_dates}, reverse=True)]
+    setmanes_disponibles = [{'key': k, 'label': _week_label(k)} for k in sorted({_week_key(d) for d in totes_dates}, reverse=True)]
 
     if start_date and end_date:
         classes_filt = [c for c in classes_all if start_date <= c.data <= end_date]
@@ -675,9 +716,11 @@ def _build_liquidacio_context(request):
 
     for prof in Professor.objects.select_related('user').order_by('nom', 'cognoms'):
         c_list = classes_by_prof[prof.id]
+        pagat_prof = pagat_by_prof[prof.id]
+        if not c_list and pagat_prof == 0:
+            continue
         hores_fetes = sum((Decimal(c.durada_minuts) / Decimal('60') for c in c_list), Decimal('0.00')).quantize(Decimal('0.01'))
         meritat = sum((Decimal(str(c.cost_professor)) for c in c_list), Decimal('0.00'))
-        pagat_prof = pagat_by_prof[prof.id]
         pendent = meritat - pagat_prof
 
         total_cost_professors += meritat
@@ -694,12 +737,12 @@ def _build_liquidacio_context(request):
         })
 
     desglossament_mensual = _group_by_period(
-        classes_all, pag_alumnes_all, pag_profs_all, despeses_all,
+        classes_filt, pag_alumnes_filt, pag_profs_filt, despeses_filt,
         key_fn=_month_key,
         label_fn=_month_label,
     )
     desglossament_setmanal = _group_by_period(
-        classes_all, pag_alumnes_all, pag_profs_all, despeses_all,
+        classes_filt, pag_alumnes_filt, pag_profs_filt, despeses_filt,
         key_fn=_week_key,
         label_fn=_week_label,
     )
@@ -708,8 +751,12 @@ def _build_liquidacio_context(request):
 
     return {
         'periode': periode,
+        'any_sel': any_sel,
         'mes': mes,
         'setmana': setmana,
+        'anys_disponibles': anys_disponibles,
+        'mesos_disponibles': mesos_disponibles,
+        'setmanes_disponibles': setmanes_disponibles,
         'periode_label': periode_label,
         'recaudacions': recaudacions,
         'resum_professors': resum_professors,
@@ -743,10 +790,90 @@ def liquidacio_pdf_view(request):
         return redirect('home')
     ctx = _build_liquidacio_context(request)
     pdf_bytes = generar_liquidacio_pdf(ctx)
-    slug = ctx['mes'] if ctx['periode'] == 'mes' else (ctx['setmana'] if ctx['periode'] == 'setmana' else 'total')
+    slug = (
+        ctx['any_sel'] if ctx['periode'] == 'any'
+        else ctx['mes'] if ctx['periode'] == 'mes'
+        else ctx['setmana'] if ctx['periode'] == 'setmana'
+        else 'total'
+    )
     response = HttpResponse(pdf_bytes, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="liquidacio_{slug}.pdf"'
     return response
+
+@login_required
+def admin_classes_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden consultar totes les classes.")
+        return redirect('home')
+
+    professor_id = request.GET.get('professor', '').strip()
+    alumne_id = request.GET.get('alumne', '').strip()
+
+    classes = Classe.objects.select_related('professor').prefetch_related('alumnes').order_by('-data', '-hora_inici')
+    if professor_id.isdigit():
+        classes = classes.filter(professor_id=int(professor_id))
+    if alumne_id.isdigit():
+        classes = classes.filter(alumnes__id=int(alumne_id)).distinct()
+
+    classes_list = list(classes)
+    total_hores = sum((Decimal(c.durada_minuts) / Decimal('60') for c in classes_list), Decimal('0.00')).quantize(Decimal('0.01'))
+    total_cost = sum((Decimal(str(c.cost_professor)) for c in classes_list), Decimal('0.00'))
+
+    return render(request, 'gestio/admin_classes.html', {
+        'classes': classes_list,
+        'professors': Professor.objects.order_by('nom', 'cognoms'),
+        'alumnes': Alumne.objects.order_by('nom', 'cognoms'),
+        'professor_id': professor_id,
+        'alumne_id': alumne_id,
+        'total_classes': len(classes_list),
+        'total_hores': total_hores,
+        'total_cost': total_cost,
+    })
+
+
+@login_required
+def admin_profes_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden gestionar els professors.")
+        return redirect('home')
+
+    q = request.GET.get('q', '').strip()
+    professors = (
+        Professor.objects.select_related('user')
+        .prefetch_related('materies', 'classes')
+        .annotate(primera_classe=Coalesce(Min('classes__data'), Value(date(2023, 1, 1)), output_field=DateField()))
+        .order_by('nom', 'cognoms')
+    )
+    if q:
+        professors = professors.filter(Q(nom__icontains=q) | Q(cognoms__icontains=q) | Q(email__icontains=q) | Q(user__username__icontains=q))
+    return render(request, 'gestio/admin_profes.html', {'professors': professors, 'q': q})
+
+
+@login_required
+def editar_profe_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden editar professors.")
+        return redirect('home')
+
+    prof = get_object_or_404(Professor, pk=pk)
+    form = ProfessorEditForm(request.POST or None, instance=prof)
+    if prof.user == request.user or (prof.user and prof.user.is_superuser):
+        form.fields.pop('es_admin', None)
+
+    if request.method == 'POST' and form.is_valid():
+        updated = _save_with_audit(form, request.user, prof)
+        if updated.user_id and updated.user.email != (updated.email or ''):
+            updated.user.email = updated.email or ''
+            updated.user.save(update_fields=['email'])
+        messages.success(request, f"Dades de Prof. {updated.nom} {updated.cognoms} actualitzades.")
+        return redirect('admin_profes')
+
+    return render(request, 'gestio/editar_registre.html', {
+        'form': form,
+        'titol': f"Editar Professor: {prof.nom} {prof.cognoms}",
+        'cancel_url': 'admin_profes',
+    })
+
 
 def logout_view(request):
     logout(request)

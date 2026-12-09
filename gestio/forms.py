@@ -37,6 +37,26 @@ class ProfessorRegistrationForm(forms.ModelForm):
             raise forms.ValidationError("Les contrasenyes no coincideixen.")
         return cleaned_data
 
+
+class ProfessorEditForm(forms.ModelForm):
+    materies = forms.ModelMultipleChoiceField(
+        queryset=Materia.objects.all(),
+        required=False,
+        label="Matèries",
+        widget=forms.SelectMultiple(attrs={'class': 'select2'})
+    )
+
+    class Meta:
+        model = Professor
+        fields = [
+            'nom', 'cognoms', 'email', 'telefon', 'adreca', 'materies',
+            'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes',
+            'es_admin',
+        ]
+        widgets = {
+            'es_admin': forms.CheckboxInput(attrs={'style': 'width: auto; margin-right: 0.5rem;'}),
+        }
+
 class ClasseForm(forms.ModelForm):
     alumnes = forms.ModelMultipleChoiceField(
         queryset=Alumne.objects.filter(actiu=True),

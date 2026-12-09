@@ -27,3 +27,7 @@ Thumbs.db
 .vscode/
 .idea/
 
+#old classes
+old_classes/
+*.tsv
+taules_antigues.txt

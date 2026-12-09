@@ -1,0 +1,77 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Profes - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <h1 style="margin: 0;">Profes</h1>
+            <p style="color: #64748b; margin: 0.25rem 0 0 0;">
+                Consulta i edita les dades dels professors (email, telèfon, tarifes, matèries i permisos d'admin).
+            </p>
+        </div>
+    </div>
+
+    <form method="get" style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+        <input type="text" name="q" value="{{ q }}" placeholder="Cercar per nom, cognoms, email o usuari..." style="flex: 1;">
+        <button type="submit" class="btn btn-secondary">Cercar</button>
+        {% if q %}
+        <a href="{% url 'admin_profes' %}" class="btn btn-secondary">Netejar</a>
+        {% endif %}
+    </form>
+
+    <div style="overflow-x: auto;">
+        <table class="sortable">
+            <thead>
+                <tr>
+                    <th>Professor</th>
+                    <th>Email / Telèfon</th>
+                    <th>Matèries</th>
+                    <th>Tarifes (1..5+ alum.)</th>
+                    <th style="white-space: nowrap;">Primera classe</th>
+                    <th style="text-align: center;">Classes</th>
+                    <th style="text-align: right;" data-nosort="1">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in professors %}
+                <tr>
+                    <td>
+                        <strong>{{ p.nom }} {{ p.cognoms }}</strong>
+                        {% if p.es_admin %}
+                        <span style="background: #e0e7ff; color: var(--primary); font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 0.25rem; margin-left: 0.25rem;">ADMIN</span>
+                        {% endif %}
+                        {% if p.user %}<br><small style="color: #64748b;">@{{ p.user.username }}</small>{% endif %}
+                    </td>
+                    <td>
+                        {{ p.email|default:"-" }}<br>
+                        <small style="color: #64748b;">{{ p.telefon|default:"-" }}</small>
+                    </td>
+                    <td>
+                        {% for m in p.materies.all %}{{ m.nom }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color: #94a3b8;">-</span>{% endfor %}
+                    </td>
+                    <td style="font-size: 0.85rem; color: #475569; white-space: nowrap;">
+                        {{ p.preu_1_alumne }} / {{ p.preu_2_alumnes }} / {{ p.preu_3_alumnes }} / {{ p.preu_4_alumnes }} / {{ p.preu_5_mes_alumnes }} €/h
+                    </td>
+                    <td data-sort="{{ p.primera_classe|date:'Y-m-d' }}" style="white-space: nowrap;">
+                        {{ p.primera_classe|date:"d/m/Y" }}
+                    </td>
+                    <td style="text-align: center;">
+                        <a href="{% url 'admin_classes' %}?professor={{ p.id }}" style="font-weight: 700; color: var(--primary); text-decoration: none;">
+                            {{ p.classes.count }}
+                        </a>
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_profe' p.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b; padding: 2rem;">No s'han trobat professors.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

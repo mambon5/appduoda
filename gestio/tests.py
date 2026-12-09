@@ -741,3 +741,101 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertFalse(pag_prof_empty.is_valid())
         for field in ('professor', 'data', 'import_pagat', 'metode_pagament'):
             self.assertIn(field, pag_prof_empty.errors)
+
+
+@override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
+class AdminClassesPanelTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(username="admin_cls", password="pw", email="admin@example.com")
+        self.user_p1 = User.objects.create_user(username="cls_p1", password="pw")
+        self.prof1 = Professor.objects.create(user=self.user_p1, nom="Carla", cognoms="Rius", preu_1_alumne=Decimal("12.00"))
+        self.user_p2 = User.objects.create_user(username="cls_p2", password="pw")
+        self.prof2 = Professor.objects.create(user=self.user_p2, nom="Oriol", cognoms="Serra", preu_1_alumne=Decimal("15.00"))
+
+        self.a1 = Alumne.objects.create(nom="Arnau", cognoms="Giner", curs="1ESO")
+        self.a2 = Alumne.objects.create(nom="Berta", cognoms="Pons", curs="2ESO")
+
+        self.c1 = Classe.objects.create(data=datetime.date(2026, 12, 1), hora_inici=datetime.time(16, 0), durada_minuts=60, professor=self.prof1, comentaris="Mates")
+        self.c1.alumnes.add(self.a1)
+        self.c2 = Classe.objects.create(data=datetime.date(2026, 12, 2), hora_inici=datetime.time(17, 0), durada_minuts=90, professor=self.prof2, comentaris="Física")
+        self.c2.alumnes.add(self.a2)
+
+    def test_non_admin_cannot_access_admin_classes(self):
+        self.client.force_login(self.user_p1)
+        resp = self.client.get(reverse('admin_classes'))
+        self.assertRedirects(resp, reverse('home'))
+
+    def test_admin_can_view_and_filter_all_classes_by_professor_and_alumne(self):
+        self.client.force_login(self.admin_user)
+
+        # Sense filtre: totes 2 classes (2.5h, 12 + 22.5 = 34.50€)
+        resp_all = self.client.get(reverse('admin_classes'))
+        self.assertEqual(resp_all.status_code, 200)
+        self.assertEqual(resp_all.context['total_classes'], 2)
+        self.assertEqual(resp_all.context['total_hores'], Decimal('2.50'))
+        self.assertEqual(resp_all.context['total_cost'], Decimal('34.50'))
+        self.assertContains(resp_all, "Carla Rius")
+        self.assertContains(resp_all, "Oriol Serra")
+
+        # Filtre per professor
+        resp_prof = self.client.get(reverse('admin_classes') + f'?professor={self.prof1.pk}')
+        self.assertEqual(resp_prof.context['total_classes'], 1)
+        self.assertEqual(resp_prof.context['total_cost'], Decimal('12.00'))
+        self.assertContains(resp_prof, "Arnau Giner")
+        self.assertNotContains(resp_prof, "Física")
+
+        # Filtre per alumne
+        resp_alum = self.client.get(reverse('admin_classes') + f'?alumne={self.a2.pk}')
+        self.assertEqual(resp_alum.context['total_classes'], 1)
+        self.assertEqual(resp_alum.context['total_hores'], Decimal('1.50'))
+        self.assertContains(resp_alum, "Oriol Serra")
+        self.assertNotContains(resp_alum, "Mates")
+
+
+@override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
+class AdminProfesPanelTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(username="admin_pr", password="pw", email="admin@example.com")
+        self.user_p1 = User.objects.create_user(username="pr_p1", password="pw", email="old@example.com")
+        self.prof1 = Professor.objects.create(user=self.user_p1, nom="Laura", cognoms="Vidal", email="old@example.com")
+
+    def test_non_admin_cannot_access_admin_profes(self):
+        self.client.force_login(self.user_p1)
+        self.assertRedirects(self.client.get(reverse('admin_profes')), reverse('home'))
+        self.assertRedirects(self.client.get(reverse('editar_profe', args=[self.prof1.pk])), reverse('home'))
+
+    def test_admin_can_list_and_edit_professor_without_password_and_logs_change(self):
+        self.client.force_login(self.admin_user)
+        resp_list = self.client.get(reverse('admin_profes') + '?q=Laura')
+        self.assertEqual(resp_list.status_code, 200)
+        self.assertContains(resp_list, "Laura Vidal")
+
+        edit_url = reverse('editar_profe', args=[self.prof1.pk])
+        resp_get = self.client.get(edit_url)
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertNotIn('password', resp_get.context['form'].fields)
+
+        resp_post = self.client.post(edit_url, {
+            'nom': 'Laura',
+            'cognoms': 'Vidal Pons',
+            'email': 'nou@example.com',
+            'telefon': '611222333',
+            'adreca': 'Carrer Nou 10',
+            'preu_1_alumne': '14.00',
+            'preu_2_alumnes': '18.00',
+            'preu_3_alumnes': '22.00',
+            'preu_4_alumnes': '26.00',
+            'preu_5_mes_alumnes': '28.00',
+        })
+        self.assertRedirects(resp_post, reverse('admin_profes'))
+
+        self.prof1.refresh_from_db()
+        self.user_p1.refresh_from_db()
+        self.assertEqual(self.prof1.email, 'nou@example.com')
+        self.assertEqual(self.user_p1.email, 'nou@example.com')
+        self.assertEqual(self.prof1.preu_1_alumne, Decimal('14.00'))
+
+        log = RegistreCanvi.objects.get(model_nom='Professor', objecte_id=self.prof1.pk, accio='EDITAT')
+        self.assertEqual(log.usuari, self.admin_user)
+        self.assertEqual(log.valors_anteriors['email'], 'old@example.com')
+        self.assertEqual(log.valors_nous['email'], 'nou@example.com')

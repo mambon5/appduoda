@@ -109,6 +109,29 @@ mysql -u EL_TEU_USUARI -p -e "SHOW TABLES;" database | tail -n +2 | while read t
   mysql -u EL_TEU_USUARI -p -e "DESCRIBE \`$taula\`;" database
 done
 
+### regles migracio old bbdd to new:
+
+Regles de migracio epr resoldre conflictes al migrar dades de l'antiga bbdd a la nova:
+
+    Nom i cognoms (Alumne i Professor): primera paraula a nom i la resta a cognoms (si només hi ha una paraula, cognoms="").
+
+    curs (Alumne): '1ESO' per defecte.
+
+    hora_inici (Classe): 17:00:00 (5 PM) per defecte.
+
+    email: posar el de l'origen o na@gmail.com per defecte (i després anar-lo refinant des de l'aplicació).
+
+    Saldo a 0: com que al teu models.py el saldo_hores es calcula a partir de PagamentAlumne i Classe (total_hores_pagades - total_hores_fetes), per fer que el saldo inicial de cada alumne quedi a 0.0 tot i haver importat les classes antigues, l'script pot crear per a cada alumne amb hores fetes un PagamentAlumne d'ajust inicial per la mateixa quantitat d'hores (per exemple amb import_pagat=Decimal('0.00') i concepte "Ajust saldo inicial migració"). Així total_hores_pagades == total_hores_fetes i saldo_hores queda a 0.0 sense inventar diners cobrats.
+
+    Camps ignorats: desplaçament, cafe, pagada_by_client, pagada_to_profe, paga_hora, profe_hora i data_inici no es migren.
+
+    Usuaris dels professors (User): sí, es pot crear un User per defecte (amb username únic, per exemple l'acrònim o email, i contrasenya no usable / aleatòria amb set_unusable_password() si no han d'entrar encara, o una contrasenya temporal) i vincular-lo a Professor.user. Si posen un email real, podran fer servir el flux de recuperació/canvi de contrasenya de Django i completar el seu perfil.
+
+## llistar sense omplenar la terminal de merda
+
+tree -a -I ".git|venv"
+
+
 ## ⚙️ Manteniment
 
 Si afegeixes nous camps als models:

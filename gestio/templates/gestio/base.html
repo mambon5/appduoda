@@ -117,7 +117,7 @@
 
         .container {
             width: 100%;
-            max-width: 1000px;
+            max-width: 1240px;
             min-width: 0;
             margin: 2rem auto;
             padding: 0 1.5rem;
@@ -387,6 +387,20 @@
             max-width: 100% !important;
         }
 
+        table.sortable th:not([data-nosort]) {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        table.sortable th:not([data-nosort]):hover {
+            color: var(--primary);
+        }
+
+        .sort-ind {
+            font-size: 0.7rem;
+            margin-left: 0.25rem;
+        }
+
         @media (max-width: 960px) {
             nav {
                 padding: 0.75rem 1rem;
@@ -597,6 +611,8 @@
                     <span class="nav-chevron">&#9662;</span>
                 </button>
                 <div class="nav-submenu">
+                    <a href="{% url 'admin_profes' %}" class="nav-admin">Profes</a>
+                    <a href="{% url 'admin_classes' %}" class="nav-admin">Classes</a>
                     <a href="{% url 'pagament_pares' %}" class="nav-admin">Pagaments Pares</a>
                     <a href="{% url 'pagaments_professors' %}" class="nav-admin">Salari Profes</a>
                     <a href="{% url 'despeses_negoci' %}" class="nav-admin">Despeses</a>
@@ -671,6 +687,42 @@
                 const firstBtn = groups[0].querySelector('.nav-group-btn');
                 if (firstBtn) firstBtn.setAttribute('aria-expanded', 'true');
             }
+            document.querySelectorAll('table.sortable').forEach(function(table) {
+                const headers = table.querySelectorAll('thead th');
+                headers.forEach(function(th, colIdx) {
+                    if (th.hasAttribute('data-nosort')) return;
+                    th.addEventListener('click', function() {
+                        const tbody = table.querySelector('tbody');
+                        const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => !r.querySelector('td[colspan]'));
+                        const asc = th.dataset.dir !== 'asc';
+                        headers.forEach(h => {
+                            delete h.dataset.dir;
+                            const ind = h.querySelector('.sort-ind');
+                            if (ind) ind.remove();
+                        });
+                        th.dataset.dir = asc ? 'asc' : 'desc';
+                        const span = document.createElement('span');
+                        span.className = 'sort-ind';
+                        span.textContent = asc ? '▲' : '▼';
+                        th.appendChild(span);
+
+                        rows.sort(function(a, b) {
+                            const ca = a.children[colIdx];
+                            const cb = b.children[colIdx];
+                            const va = (ca && ca.dataset.sort !== undefined) ? ca.dataset.sort : (ca ? ca.innerText.trim() : '');
+                            const vb = (cb && cb.dataset.sort !== undefined) ? cb.dataset.sort : (cb ? cb.innerText.trim() : '');
+                            const na = parseFloat(va.replace(',', '.'));
+                            const nb = parseFloat(vb.replace(',', '.'));
+                            if (!isNaN(na) && !isNaN(nb) && /^-?\d+([.,]\d+)?(\s*(€|h|min))?$/.test(va) && /^-?\d+([.,]\d+)?(\s*(€|h|min))?$/.test(vb)) {
+                                return asc ? na - nb : nb - na;
+                            }
+                            return asc ? va.localeCompare(vb, 'ca', { numeric: true, sensitivity: 'base' })
+                                       : vb.localeCompare(va, 'ca', { numeric: true, sensitivity: 'base' });
+                        });
+                        rows.forEach(r => tbody.appendChild(r));
+                    });
+                });
+            });
         });
     </script>
     {% block extra_js %}{% endblock %}

@@ -13,7 +13,7 @@
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
             <a href="{% url 'pagaments_professors' %}" class="btn btn-secondary">+ Pagar Salari</a>
             <a href="{% url 'despeses_negoci' %}" class="btn btn-secondary">+ Despesa Negoci</a>
-            <a href="{% url 'liquidacio_pdf' %}?periode={{ periode }}&mes={{ mes }}&setmana={{ setmana }}" class="btn btn-gold">Descarregar PDF</a>
+            <a href="{% url 'liquidacio_pdf' %}?periode={{ periode }}&any={{ any_sel }}&mes={{ mes }}&setmana={{ setmana }}" class="btn btn-gold">Descarregar PDF</a>
         </div>
     </div>
 
@@ -22,22 +22,39 @@
         <div>
             <label for="id_periode" style="font-size: 0.8rem;">Visualització</label>
             <select name="periode" id="id_periode" onchange="togglePeriodInputs()">
-                <option value="tot" {% if periode == 'tot' %}selected{% endif %}>Tot l'historial</option>
+                <option value="any" {% if periode == 'any' %}selected{% endif %}>Per Any</option>
                 <option value="mes" {% if periode == 'mes' %}selected{% endif %}>Per Mes</option>
                 <option value="setmana" {% if periode == 'setmana' %}selected{% endif %}>Per Setmana</option>
+                <option value="tot" {% if periode == 'tot' %}selected{% endif %}>Tot l'historial</option>
+            </select>
+        </div>
+        <div id="wrap-any" {% if periode != 'any' %}style="display:none;"{% endif %}>
+            <label for="id_any" style="font-size: 0.8rem;">Any</label>
+            <select name="any" id="id_any">
+                {% for y in anys_disponibles %}
+                <option value="{{ y }}" {% if any_sel == y %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
             </select>
         </div>
         <div id="wrap-mes" {% if periode != 'mes' %}style="display:none;"{% endif %}>
             <label for="id_mes" style="font-size: 0.8rem;">Mes</label>
-            <input type="month" name="mes" id="id_mes" value="{{ mes }}">
+            <select name="mes" id="id_mes">
+                {% for m in mesos_disponibles %}
+                <option value="{{ m.key }}" {% if mes == m.key %}selected{% endif %}>{{ m.label }}</option>
+                {% endfor %}
+            </select>
         </div>
         <div id="wrap-setmana" {% if periode != 'setmana' %}style="display:none;"{% endif %}>
-            <label for="id_setmana" style="font-size: 0.8rem;">Setmana (ISO)</label>
-            <input type="week" name="setmana" id="id_setmana" value="{{ setmana }}">
+            <label for="id_setmana" style="font-size: 0.8rem;">Setmana</label>
+            <select name="setmana" id="id_setmana">
+                {% for s in setmanes_disponibles %}
+                <option value="{{ s.key }}" {% if setmana == s.key %}selected{% endif %}>{{ s.label }}</option>
+                {% endfor %}
+            </select>
         </div>
         <button type="submit" class="btn btn-sm" style="height: 38px;">Aplicar Filtre</button>
         {% if periode != 'tot' %}
-        <a href="{% url 'liquidacio' %}" class="btn btn-secondary btn-sm" style="height: 38px; display: inline-flex; align-items: center;">Veure Tot</a>
+        <a href="{% url 'liquidacio' %}?periode=tot" class="btn btn-secondary btn-sm" style="height: 38px; display: inline-flex; align-items: center;">Veure Tot</a>
         {% endif %}
     </form>
 
@@ -49,18 +66,18 @@
         </div>
         <div style="background: #fef2f2; border: 1px solid #fee2e2; padding: 1rem; border-radius: 0.5rem;">
             <span style="color: #991b1b; font-size: 0.8rem; font-weight: 600;">DESPESA TOTAL PAGADA</span>
-            <div style="font-size: 1.4rem; font-weight: 800; color: #b91c1c;">{{ total_despeses_empresa|floatformat:2 }} €</div>
-            <small style="color: #991b1b;">Salaris: {{ total_pagat_professors|floatformat:2 }} € · Negoci: {{ total_despeses_negoci|floatformat:2 }} €</small>
+            <div id="sum-despesa-total" style="font-size: 1.4rem; font-weight: 800; color: #b91c1c;">{{ total_despeses_empresa|floatformat:2 }} €</div>
+            <small id="sum-despesa-sub" style="color: #991b1b;">Salaris: {{ total_pagat_professors|floatformat:2 }} € · Negoci: {{ total_despeses_negoci|floatformat:2 }} €</small>
         </div>
         <div style="background: #fffbeb; border: 1px solid #fef3c7; padding: 1rem; border-radius: 0.5rem;">
             <span style="color: #92400e; font-size: 0.8rem; font-weight: 600;">SALARIS MERITATS / PENDENT</span>
-            <div style="font-size: 1.4rem; font-weight: 800; color: var(--secondary);">{{ total_cost_professors|floatformat:2 }} €</div>
-            <small style="color: #92400e;">Pendent: {{ total_pendent_professors|floatformat:2 }} €</small>
+            <div id="sum-meritat" style="font-size: 1.4rem; font-weight: 800; color: var(--secondary);">{{ total_cost_professors|floatformat:2 }} €</div>
+            <small id="sum-pendent" style="color: #92400e;">Pendent: {{ total_pendent_professors|floatformat:2 }} €</small>
         </div>
         <div style="background: #eff6ff; border: 1px solid #dbeafe; padding: 1rem; border-radius: 0.5rem;">
             <span style="color: var(--primary); font-size: 0.8rem; font-weight: 600;">MARGE NET (MERITAT)</span>
-            <div style="font-size: 1.4rem; font-weight: 800; color: var(--primary);">{{ marge_net|floatformat:2 }} €</div>
-            <small style="color: #475569;">Flux caixa: {{ flux_caixa|floatformat:2 }} €</small>
+            <div id="sum-marge" style="font-size: 1.4rem; font-weight: 800; color: var(--primary);">{{ marge_net|floatformat:2 }} €</div>
+            <small id="sum-flux" style="color: #475569;">Flux caixa: {{ flux_caixa|floatformat:2 }} €</small>
         </div>
     </div>
 
@@ -72,6 +89,7 @@
         <table>
             <thead>
                 <tr>
+                    <th style="width: 32px; text-align: center;">Inclou</th>
                     <th>Professor</th>
                     <th>Tarifa (1..5+ alum.)</th>
                     <th style="text-align: center;">Classes / Hores</th>
@@ -84,6 +102,14 @@
             <tbody>
                 {% for item in resum_professors %}
                 <tr>
+                    <td style="text-align: center;">
+                        <input type="checkbox" class="prof-include-cb" checked
+                               data-prof-id="{{ item.professor.id }}"
+                               data-meritat="{{ item.import_profe }}"
+                               data-pagat="{{ item.pagat_prof }}"
+                               data-pendent="{{ item.pendent_pagar }}"
+                               onchange="recalcLiquidacio(this)">
+                    </td>
                     <td>
                         <strong>{{ item.professor }}</strong>
                         {% if item.professor.es_admin %}
@@ -205,13 +231,13 @@
             </thead>
             <tbody>
                 {% for row in desglossament_mensual %}
-                <tr>
+                <tr class="breakdown-row" data-ingressos="{{ row.ingressos }}" data-negoci="{{ row.despeses_negoci }}" data-profs="{{ row.prof_breakdown_json|escapejs }}">
                     <td><strong>{{ row.label }}</strong></td>
                     <td style="text-align: right; color: #166534;">{{ row.ingressos|floatformat:2 }} €</td>
-                    <td style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
-                    <td style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
+                    <td class="cell-meritat" style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
+                    <td class="cell-pagat" style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
                     <td style="text-align: right; color: #b91c1c;">{{ row.despeses_negoci|floatformat:2 }} €</td>
-                    <td style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
+                    <td class="cell-marge" style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
                     <td style="text-align: right; white-space: nowrap;">
                         <a href="?periode=mes&mes={{ row.key }}" class="btn btn-secondary btn-sm">Filtrar</a>
                         <a href="{% url 'liquidacio_pdf' %}?periode=mes&mes={{ row.key }}" class="btn btn-gold btn-sm">PDF</a>
@@ -242,13 +268,13 @@
             </thead>
             <tbody>
                 {% for row in desglossament_setmanal %}
-                <tr>
+                <tr class="breakdown-row" data-ingressos="{{ row.ingressos }}" data-negoci="{{ row.despeses_negoci }}" data-profs="{{ row.prof_breakdown_json|escapejs }}">
                     <td><strong>{{ row.label }}</strong></td>
                     <td style="text-align: right; color: #166534;">{{ row.ingressos|floatformat:2 }} €</td>
-                    <td style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
-                    <td style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
+                    <td class="cell-meritat" style="text-align: right;">{{ row.meritat|floatformat:2 }} €</td>
+                    <td class="cell-pagat" style="text-align: right; color: #b91c1c;">{{ row.pagat|floatformat:2 }} €</td>
                     <td style="text-align: right; color: #b91c1c;">{{ row.despeses_negoci|floatformat:2 }} €</td>
-                    <td style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
+                    <td class="cell-marge" style="text-align: right; font-weight: 700;">{{ row.marge|floatformat:2 }} €</td>
                     <td style="text-align: right; white-space: nowrap;">
                         <a href="?periode=setmana&setmana={{ row.key }}" class="btn btn-secondary btn-sm">Filtrar</a>
                         <a href="{% url 'liquidacio_pdf' %}?periode=setmana&setmana={{ row.key }}" class="btn btn-gold btn-sm">PDF</a>
@@ -267,8 +293,56 @@
 <script>
     function togglePeriodInputs() {
         const p = document.getElementById('id_periode').value;
+        document.getElementById('wrap-any').style.display = (p === 'any') ? 'block' : 'none';
         document.getElementById('wrap-mes').style.display = (p === 'mes') ? 'block' : 'none';
         document.getElementById('wrap-setmana').style.display = (p === 'setmana') ? 'block' : 'none';
+    }
+
+    function recalcLiquidacio(cb) {
+        if (cb) {
+            cb.closest('tr').style.opacity = cb.checked ? '1' : '0.45';
+        }
+        const totalIngressos = parseFloat("{{ total_recaptat|default:'0' }}".replace(',', '.')) || 0;
+        const totalNegoci = parseFloat("{{ total_despeses_negoci|default:'0' }}".replace(',', '.')) || 0;
+
+        let meritat = 0, pagatProf = 0, pendent = 0;
+        const activeProfIds = new Set();
+        document.querySelectorAll('.prof-include-cb:checked').forEach(function(el) {
+            if (el.dataset.profId) activeProfIds.add(el.dataset.profId);
+            meritat += parseFloat((el.dataset.meritat || '0').replace(',', '.')) || 0;
+            pagatProf += parseFloat((el.dataset.pagat || '0').replace(',', '.')) || 0;
+            pendent += parseFloat((el.dataset.pendent || '0').replace(',', '.')) || 0;
+        });
+
+        const despesaTotal = pagatProf + totalNegoci;
+        const marge = totalIngressos - meritat - totalNegoci;
+        const flux = totalIngressos - despesaTotal;
+
+        document.getElementById('sum-despesa-total').textContent = despesaTotal.toFixed(2) + ' €';
+        document.getElementById('sum-despesa-sub').textContent = 'Salaris: ' + pagatProf.toFixed(2) + ' € · Negoci: ' + totalNegoci.toFixed(2) + ' €';
+        document.getElementById('sum-meritat').textContent = meritat.toFixed(2) + ' €';
+        document.getElementById('sum-pendent').textContent = 'Pendent: ' + pendent.toFixed(2) + ' €';
+        document.getElementById('sum-marge').textContent = marge.toFixed(2) + ' €';
+        document.getElementById('sum-flux').textContent = 'Flux caixa: ' + flux.toFixed(2) + ' €';
+
+        document.querySelectorAll('.breakdown-row').forEach(function(row) {
+            const ing = parseFloat((row.dataset.ingressos || '0').replace(',', '.')) || 0;
+            const neg = parseFloat((row.dataset.negoci || '0').replace(',', '.')) || 0;
+            let profs = {};
+            try { profs = JSON.parse(row.dataset.profs || '{}'); } catch (e) {}
+
+            let rMeritat = 0, rPagat = 0;
+            activeProfIds.forEach(function(pid) {
+                if (profs[pid]) {
+                    rMeritat += Number(profs[pid].meritat) || 0;
+                    rPagat += Number(profs[pid].pagat) || 0;
+                }
+            });
+            const rMarge = ing - rMeritat - neg;
+            row.querySelector('.cell-meritat').textContent = rMeritat.toFixed(2) + ' €';
+            row.querySelector('.cell-pagat').textContent = rPagat.toFixed(2) + ' €';
+            row.querySelector('.cell-marge').textContent = rMarge.toFixed(2) + ' €';
+        });
     }
 </script>
 {% endblock %}
