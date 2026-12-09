@@ -23,11 +23,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-pb4ypaa*%jhol5el762b(13$$ec9opx0mrxgqiw!xn)g91f4r%'
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-pb4ypaa*%jhol5el762b(13$$ec9opx0mrxgqiw!xn)g91f4r%')
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-
-DEBUG = True
 ALLOWED_HOSTS = ["app2.nescolam.com", "localhost", "127.0.0.1","192.168.1.130","192.168.1.133"]
 
 
@@ -124,9 +122,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'ca'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Europe/Madrid'
 
 USE_I18N = True
 
