@@ -343,6 +343,85 @@ def pagament_pares_view(request):
     })
 
 
+@login_required
+def ingressos_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden veure els ingressos.")
+        return redirect('home')
+
+    mes_sel = request.GET.get('mes', '').strip()
+    if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
+        mes_sel = date.today().strftime('%Y-%m')
+
+    try:
+        mesos_limit = max(6, int(request.GET.get('mesos_limit', 6)))
+    except (TypeError, ValueError):
+        mesos_limit = 6
+
+    try:
+        ingressos_limit = max(10, int(request.GET.get('ingressos_limit', 10)))
+    except (TypeError, ValueError):
+        ingressos_limit = 10
+
+    recaudador_id = request.GET.get('recaudador', '').strip()
+    alumne_id = request.GET.get('alumne', '').strip()
+
+    qs = PagamentAlumne.objects.prefetch_related('alumnes').select_related(
+        'recaudador', 'recaudador__professor_profile'
+    ).order_by('-data', '-id')
+
+    if recaudador_id.isdigit():
+        qs = qs.filter(recaudador_id=int(recaudador_id))
+    if alumne_id.isdigit():
+        qs = qs.filter(alumnes__id=int(alumne_id)).distinct()
+
+    ingressos_list = list(qs)
+
+    buckets = defaultdict(lambda: {'count': 0, 'import_total': Decimal('0.00'), 'hores': Decimal('0.00')})
+    for p in ingressos_list:
+        b = buckets[_month_key(p.data)]
+        b['count'] += 1
+        b['import_total'] += p.import_pagat
+        b['hores'] += p.hores_pagades
+
+    resum_mensual_all = [
+        {
+            'key': key,
+            'label': _month_label(key),
+            'count': buckets[key]['count'],
+            'import_total': buckets[key]['import_total'],
+            'hores': buckets[key]['hores'],
+        }
+        for key in sorted(buckets.keys(), reverse=True)
+    ]
+    resum_mensual = resum_mensual_all[:mesos_limit]
+    has_more_mesos = len(resum_mensual_all) > mesos_limit
+
+    ingressos_mes = [p for p in ingressos_list if _month_key(p.data) == mes_sel]
+    ingressos_visibles = ingressos_mes[:ingressos_limit]
+    has_more_ingressos = len(ingressos_mes) > ingressos_limit
+
+    recaudadors = User.objects.filter(is_active=True).select_related('professor_profile').order_by('username')
+    alumnes = Alumne.objects.filter(actiu=True).order_by('nom', 'cognoms')
+
+    return render(request, 'gestio/ingressos.html', {
+        'resum_mensual': resum_mensual,
+        'has_more_mesos': has_more_mesos,
+        'mesos_limit': mesos_limit,
+        'mes_sel': mes_sel,
+        'mes_sel_label': _month_label(mes_sel),
+        'ingressos_visibles': ingressos_visibles,
+        'total_ingressos_mes': len(ingressos_mes),
+        'total_import_mes': sum((p.import_pagat for p in ingressos_mes), Decimal('0.00')),
+        'ingressos_limit': ingressos_limit,
+        'has_more_ingressos': has_more_ingressos,
+        'recaudadors': recaudadors,
+        'alumnes': alumnes,
+        'recaudador_sel': recaudador_id,
+        'alumne_sel': alumne_id,
+    })
+
+
 def _save_with_audit(form, user, obj):
     """Guarda l'objecte editat i registra els camps modificats al log."""
     abans = snapshot_object(obj.__class__.objects.get(pk=obj.pk))

@@ -1,0 +1,150 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Ingressos Recollits - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+            <h1 style="margin: 0;">Ingressos Recollits</h1>
+            <p style="color: #64748b; margin: 0.25rem 0 0 0;">
+                Filtra per professor (recaudador) i alumne, i consulta els ingressos per mes.
+            </p>
+        </div>
+        <a href="{% url 'pagament_pares' %}" class="btn btn-gold btn-sm">+ Registrar Ingrés</a>
+    </div>
+
+    <form method="get" class="filter-form" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; background: #f8fafc; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+        <input type="hidden" name="mes" value="{{ mes_sel }}">
+        <input type="hidden" name="mesos_limit" value="{{ mesos_limit }}">
+        <div style="flex: 1 1 220px;">
+            <label for="id_recaudador" style="font-size: 0.8rem;">Professor / Recaudador</label>
+            <select name="recaudador" id="id_recaudador" onchange="this.form.submit()">
+                <option value="">Tots els professors</option>
+                {% for u in recaudadors %}
+                <option value="{{ u.id }}" {% if recaudador_sel == u.id|stringformat:"s" %}selected{% endif %}>
+                    {% if u.professor_profile %}{{ u.professor_profile.nom }} {{ u.professor_profile.cognoms }} ({{ u.username }}){% else %}{{ u.username }}{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="flex: 1 1 220px;">
+            <label for="id_alumne" style="font-size: 0.8rem;">Alumne</label>
+            <select name="alumne" id="id_alumne" onchange="this.form.submit()">
+                <option value="">Tots els alumnes</option>
+                {% for a in alumnes %}
+                <option value="{{ a.id }}" {% if alumne_sel == a.id|stringformat:"s" %}selected{% endif %}>
+                    {{ a.nom }} {{ a.cognoms }} ({{ a.get_curs_display }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if recaudador_sel or alumne_sel %}
+        <a href="{% url 'ingressos' %}?mes={{ mes_sel }}" class="btn btn-secondary btn-sm" style="height: 38px; display: inline-flex; align-items: center;">Netejar filtres</a>
+        {% endif %}
+    </form>
+
+    <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Resum per Mes <small style="font-weight: 400; color: #64748b;">(clica un mes per veure'n els ingressos)</small></h4>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Mes</th>
+                    <th style="text-align: center;">Pagaments</th>
+                    <th style="text-align: center;">Hores</th>
+                    <th style="text-align: right;">Total Ingressat</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in resum_mensual %}
+                <tr {% if r.key == mes_sel %}style="background-color: #eff6ff;"{% endif %}>
+                    <td>
+                        <a href="?mes={{ r.key }}&mesos_limit={{ mesos_limit }}{% if recaudador_sel %}&recaudador={{ recaudador_sel }}{% endif %}{% if alumne_sel %}&alumne={{ alumne_sel }}{% endif %}" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                            {{ r.label }}{% if r.key == mes_sel %} ●{% endif %}
+                        </a>
+                    </td>
+                    <td style="text-align: center;">{{ r.count }}</td>
+                    <td style="text-align: center;">{{ r.hores }} h</td>
+                    <td style="text-align: right; font-weight: 700; color: #166534;">{{ r.import_total|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense ingressos amb aquests filtres.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if has_more_mesos %}
+    <div style="margin-top: 0.75rem; text-align: center;">
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit|add:6 }}&ingressos_limit={{ ingressos_limit }}{% if recaudador_sel %}&recaudador={{ recaudador_sel }}{% endif %}{% if alumne_sel %}&alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">+6</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+        <h3 style="margin: 0;">Ingressos de {{ mes_sel_label }}</h3>
+        <span style="font-size: 0.9rem; color: #64748b;">Mostrant {{ ingressos_visibles|length }} de {{ total_ingressos_mes }} · Total: <strong style="color: #166534;">{{ total_import_mes|floatformat:2 }} €</strong></span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Professor / Recaudador</th>
+                    <th>Alumne(s)</th>
+                    <th>Pack / Hores</th>
+                    <th>Mètode</th>
+                    <th style="text-align: right;">Import</th>
+                    <th style="text-align: right;">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in ingressos_visibles %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ p.data|date:"d/m/Y" }}</td>
+                    <td>
+                        {% if p.recaudador %}
+                            {% if p.recaudador.professor_profile %}
+                            <strong>{{ p.recaudador.professor_profile.nom }} {{ p.recaudador.professor_profile.cognoms }}</strong>
+                            {% else %}
+                            <strong>{{ p.recaudador.username }}</strong>
+                            {% endif %}
+                        {% else %}
+                        <span style="color: #94a3b8;">Sense assignar</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% for a in p.alumnes.all %}
+                        <span style="display: inline-block; background-color: #e0e7ff; color: var(--primary); padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-size: 0.85rem; font-weight: 600; margin: 0.1rem 0.15rem 0.1rem 0;">
+                            {{ a.nom }} {{ a.cognoms }}
+                        </span>
+                        {% endfor %}
+                        {% if p.concepte %}
+                        <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.2rem;"><em>{{ p.concepte }}</em></div>
+                        {% endif %}
+                    </td>
+                    <td style="white-space: nowrap;">{{ p.hores_pagades }} h</td>
+                    <td>{{ p.metode_pagament }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #166534; white-space: nowrap;">+{{ p.import_pagat|floatformat:2 }} €</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_pagament' p.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                        <form method="post" action="{% url 'eliminar_pagament' p.id %}" style="display: inline;" onsubmit="return confirm('Segur que vols eliminar aquest pagament? Quedarà registrat a l\'historial.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align: center; color: #64748b; padding: 2rem;">No hi ha ingressos en aquest mes amb els filtres seleccionats.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if has_more_ingressos %}
+    <div style="margin-top: 1rem; text-align: center;">
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&ingressos_limit={{ ingressos_limit|add:10 }}{% if recaudador_sel %}&recaudador={{ recaudador_sel }}{% endif %}{% if alumne_sel %}&alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">+10</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

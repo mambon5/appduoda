@@ -797,6 +797,39 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertEqual(len(resp_nov.context['classes_visibles']), 2)
         self.assertEqual(len(resp_nov.context['resum_setmanal']), 1)
 
+    def test_ingressos_view_filters_and_pagination(self):
+        self.client.force_login(self.user_prof)
+        self.assertRedirects(self.client.get(reverse('ingressos')), reverse('home'))
+
+        self.client.force_login(self.admin_user)
+        alumne2 = Alumne.objects.create(nom="Oriol", cognoms="Serra", curs="1BATX")
+        today = datetime.date.today()
+
+        for i in range(11):
+            p = PagamentAlumne.objects.create(
+                recaudador=self.user_prof if i % 2 == 0 else self.admin_user,
+                data=today,
+                tipus_pack="4",
+                hores_pagades=Decimal("4.00"),
+                import_pagat=Decimal("60.00"),
+                concepte=f"Ingrés {i}",
+            )
+            p.alumnes.add(self.alumne if i < 6 else alumne2)
+
+        # Per defecte: màxim 10 ingressos del mes actual + botó +10
+        resp = self.client.get(reverse('ingressos'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.context['ingressos_visibles']), 10)
+        self.assertTrue(resp.context['has_more_ingressos'])
+        self.assertContains(resp, '+10')
+
+        # Filtre per professor (recaudador) i alumne
+        resp_filt = self.client.get(reverse('ingressos') + f'?recaudador={self.user_prof.pk}&alumne={alumne2.pk}')
+        self.assertEqual(resp_filt.status_code, 200)
+        for p in resp_filt.context['ingressos_visibles']:
+            self.assertEqual(p.recaudador_id, self.user_prof.pk)
+            self.assertTrue(p.alumnes.filter(pk=alumne2.pk).exists())
+
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
 class AdminClassesPanelTests(TestCase):

@@ -28,6 +28,7 @@ urlpatterns = [
     path('alumnes/', views.llista_alumnes_view, name='llista_alumnes'),
     path('alumnes/<int:pk>/editar/', views.editar_alumne_view, name='editar_alumne'),
     path('pagament-pares/', views.pagament_pares_view, name='pagament_pares'),
+    path('ingressos/', views.ingressos_view, name='ingressos'),
     path('pagaments/<int:pk>/editar/', views.editar_pagament_view, name='editar_pagament'),
     path('pagaments/<int:pk>/eliminar/', views.eliminar_pagament_view, name='eliminar_pagament'),
     path('pagaments-professors/', views.pagaments_professors_view, name='pagaments_professors'),
