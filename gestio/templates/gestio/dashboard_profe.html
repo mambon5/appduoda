@@ -49,6 +49,112 @@
     </form>
 </div>
 
+<div class="card" style="margin-bottom: 2rem;">
+    <h3 style="margin-top: 0;">El meu resum econòmic i salaris</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+        <div style="background: #f8fafc; border: 1px solid var(--border); padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: #64748b; font-size: 0.78rem; font-weight: 600;">CLASSES / HORES</span>
+            <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">{{ classes.count }} ({{ total_hores }} h)</div>
+        </div>
+        <div style="background: #eff6ff; border: 1px solid #dbeafe; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: var(--primary); font-size: 0.78rem; font-weight: 600;">DINERS MERITATS</span>
+            <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">{{ total_meritat|floatformat:2 }} €</div>
+        </div>
+        <div style="background: #f0fdf4; border: 1px solid #dcfce7; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: #166534; font-size: 0.78rem; font-weight: 600;">SALARIS PAGATS</span>
+            <div style="font-size: 1.35rem; font-weight: 800; color: #166534;">{{ total_pagat|floatformat:2 }} €</div>
+        </div>
+        <div style="background: #fffbeb; border: 1px solid #fef3c7; padding: 1rem; border-radius: 0.5rem;">
+            <span style="color: #92400e; font-size: 0.78rem; font-weight: 600;">PENDENT DE COBRAR</span>
+            <div style="font-size: 1.35rem; font-weight: 800; color: {% if pendent_cobrar > 0 %}#b91c1c{% else %}#166534{% endif %};">{{ pendent_cobrar|floatformat:2 }} €</div>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+        <div>
+            <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Per Mes</h4>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mes</th>
+                            <th style="text-align: center;">Classes</th>
+                            <th style="text-align: right;">Meritat</th>
+                            <th style="text-align: right;">Pagat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in resum_mensual %}
+                        <tr>
+                            <td><strong>{{ r.label }}</strong></td>
+                            <td style="text-align: center;">{{ r.num_classes }} ({{ r.hores }} h)</td>
+                            <td style="text-align: right; font-weight: 600;">{{ r.meritat|floatformat:2 }} €</td>
+                            <td style="text-align: right; color: #166534; font-weight: 600;">{{ r.pagat|floatformat:2 }} €</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense dades mensuals.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div>
+            <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Per Setmana</h4>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Setmana</th>
+                            <th style="text-align: center;">Classes</th>
+                            <th style="text-align: right;">Meritat</th>
+                            <th style="text-align: right;">Pagat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in resum_setmanal %}
+                        <tr>
+                            <td><strong>{{ r.label }}</strong></td>
+                            <td style="text-align: center;">{{ r.num_classes }} ({{ r.hores }} h)</td>
+                            <td style="text-align: right; font-weight: 600;">{{ r.meritat|floatformat:2 }} €</td>
+                            <td style="text-align: right; color: #166534; font-weight: 600;">{{ r.pagat|floatformat:2 }} €</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense dades setmanals.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Salaris que m'han pagat</h4>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Concepte</th>
+                    <th>Mètode</th>
+                    <th style="text-align: right;">Import cobrat</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pp in pagaments_rebuts %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ pp.data|date:"d/m/Y" }}</td>
+                    <td>{{ pp.concepte|default:"-" }}</td>
+                    <td>{{ pp.metode_pagament }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #166534;">{{ pp.import_pagat|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align: center; color: #64748b;">Encara no tens cap pagament de salari registrat.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
         <h3 style="margin: 0;">Últimes classes registrades</h3>

@@ -100,6 +100,15 @@ Per preparar-te l'script d'importació exacte, necessito que em passis aquesta i
 3. Estructura / columnes de les Classes: Com s'indica la data, hora d'inici, durada (en minuts o hores), professor, i com s'enllacen els alumnes (un alumne per fila o múltiples alumnes en una mateixa classe).
 4. Professors: Els professors de la BD antiga ja existeixen a l'app nova o també s'han de crear, i com es relacionen (per nom complet, email o ID)?
 
+### descriure totes les taules antigues:
+
+USar la comanda de mysql:
+
+mysql -u EL_TEU_USUARI -p -e "SHOW TABLES;" database | tail -n +2 | while read taula; do
+  echo "=== $taula ==="
+  mysql -u EL_TEU_USUARI -p -e "DESCRIBE \`$taula\`;" database
+done
+
 ## ⚙️ Manteniment
 
 Si afegeixes nous camps als models:

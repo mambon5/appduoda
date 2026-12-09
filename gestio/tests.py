@@ -568,6 +568,32 @@ class SalaryLiquidationsAndAdminRoleTests(TestCase):
             self.assertEqual(resp['Content-Type'], 'application/pdf')
             self.assertTrue(resp.content.startswith(b'%PDF-'))
 
+    def test_professor_dashboard_shows_paid_salaries_and_monthly_weekly_breakdown(self):
+        # Add a December class and a salary payment for prof1
+        c_dec = Classe.objects.create(data=datetime.date(2026, 12, 3), hora_inici=datetime.time(16, 0), durada_minuts=90, professor=self.prof1)
+        c_dec.alumnes.add(self.alumne)
+        PagamentProfessor.objects.create(
+            professor=self.prof1,
+            data=datetime.date(2026, 11, 20),
+            import_pagat=Decimal('15.00'),
+            metode_pagament='Bizum',
+            concepte='Salari novembre Clara',
+        )
+
+        self.client.force_login(self.user_p1)
+        resp = self.client.get(reverse('dashboard_profe'))
+        self.assertEqual(resp.status_code, 200)
+
+        # Total earned: 15.00 (Nov 1h) + 22.50 (Dec 1.5h) = 37.50, paid: 15.00, pending: 22.50
+        self.assertEqual(resp.context['total_meritat'], Decimal('37.50'))
+        self.assertEqual(resp.context['total_pagat'], Decimal('15.00'))
+        self.assertEqual(resp.context['pendent_cobrar'], Decimal('22.50'))
+        self.assertEqual(len(resp.context['resum_mensual']), 2)
+        self.assertEqual(len(resp.context['resum_setmanal']), 3)
+        self.assertContains(resp, 'Salari novembre Clara')
+        self.assertContains(resp, '15.00 €')
+        self.assertContains(resp, '37.50 €')
+
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
 class BusinessExpensesAndResponsiveMenuTests(TestCase):

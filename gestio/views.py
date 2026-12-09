@@ -171,6 +171,52 @@ def verify_email_view(request):
         
     return render(request, 'gestio/verify_email.html', {'form': form})
 
+def _month_key(d):
+    return d.strftime('%Y-%m')
+
+
+def _month_label(k):
+    return f"{k[5:7]}/{k[:4]}"
+
+
+def _week_key(d):
+    iso = d.isocalendar()
+    return f"{iso.year}-W{iso.week:02d}"
+
+
+def _week_label(k):
+    y, w = map(int, k.split('-W'))
+    return f"Setm. {w:02d}/{y} ({date.fromisocalendar(y, w, 1):%d/%m} - {date.fromisocalendar(y, w, 7):%d/%m})"
+
+
+def _group_professor_by_period(classes, pagaments_rebuts, key_fn, label_fn):
+    """Agrupa classes, hores, diners meritats i salaris pagats d'un professor per període."""
+    buckets = defaultdict(lambda: {
+        'num_classes': 0,
+        'hores': Decimal('0.00'),
+        'meritat': Decimal('0.00'),
+        'pagat': Decimal('0.00'),
+    })
+    for c in classes:
+        b = buckets[key_fn(c.data)]
+        b['num_classes'] += 1
+        b['hores'] += Decimal(c.durada_minuts) / Decimal('60')
+        b['meritat'] += Decimal(str(c.cost_professor))
+    for pp in pagaments_rebuts:
+        buckets[key_fn(pp.data)]['pagat'] += pp.import_pagat
+
+    return [
+        {
+            'label': label_fn(key),
+            'num_classes': buckets[key]['num_classes'],
+            'hores': buckets[key]['hores'].quantize(Decimal('0.01')),
+            'meritat': buckets[key]['meritat'],
+            'pagat': buckets[key]['pagat'],
+        }
+        for key in sorted(buckets.keys(), reverse=True)
+    ]
+
+
 @login_required
 def dashboard_profe_view(request):
     try:
@@ -202,10 +248,24 @@ def dashboard_profe_view(request):
         form = ClasseForm()
 
     classes = Classe.objects.filter(professor=professor).prefetch_related('alumnes').order_by('-data', '-hora_inici')
+    classes_list = list(classes)
+    pagaments_rebuts = list(PagamentProfessor.objects.filter(professor=professor).order_by('-data', '-id'))
+
+    total_hores = sum((Decimal(c.durada_minuts) / Decimal('60') for c in classes_list), Decimal('0.00')).quantize(Decimal('0.01'))
+    total_meritat = sum((Decimal(str(c.cost_professor)) for c in classes_list), Decimal('0.00'))
+    total_pagat = sum((p.import_pagat for p in pagaments_rebuts), Decimal('0.00'))
+
     return render(request, 'gestio/dashboard_profe.html', {
         'form': form,
         'professor': professor,
-        'classes': classes
+        'classes': classes,
+        'pagaments_rebuts': pagaments_rebuts,
+        'total_hores': total_hores,
+        'total_meritat': total_meritat,
+        'total_pagat': total_pagat,
+        'pendent_cobrar': total_meritat - total_pagat,
+        'resum_mensual': _group_professor_by_period(classes_list, pagaments_rebuts, _month_key, _month_label),
+        'resum_setmanal': _group_professor_by_period(classes_list, pagaments_rebuts, _week_key, _week_label),
     })
 
 @login_required
@@ -635,15 +695,13 @@ def _build_liquidacio_context(request):
 
     desglossament_mensual = _group_by_period(
         classes_all, pag_alumnes_all, pag_profs_all, despeses_all,
-        key_fn=lambda d: d.strftime('%Y-%m'),
-        label_fn=lambda k: f"{k[5:7]}/{k[:4]}",
+        key_fn=_month_key,
+        label_fn=_month_label,
     )
     desglossament_setmanal = _group_by_period(
         classes_all, pag_alumnes_all, pag_profs_all, despeses_all,
-        key_fn=lambda d: f"{d.isocalendar().year}-W{d.isocalendar().week:02d}",
-        label_fn=lambda k: (
-            lambda y, w: f"Setm. {w:02d}/{y} ({date.fromisocalendar(y, w, 1):%d/%m} - {date.fromisocalendar(y, w, 7):%d/%m})"
-        )(*map(int, k.split('-W'))),
+        key_fn=_week_key,
+        label_fn=_week_label,
     )
 
     total_despeses_empresa = total_pagat_professors + total_despeses_negoci
