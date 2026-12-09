@@ -838,14 +838,21 @@ def admin_profes_view(request):
         return redirect('home')
 
     q = request.GET.get('q', '').strip()
-    professors = (
+    professors = list(
         Professor.objects.select_related('user')
         .prefetch_related('materies', 'classes')
-        .annotate(primera_classe=Coalesce(Min('classes__data'), Value(date(2023, 1, 1)), output_field=DateField()))
         .order_by('nom', 'cognoms')
     )
     if q:
-        professors = professors.filter(Q(nom__icontains=q) | Q(cognoms__icontains=q) | Q(email__icontains=q) | Q(user__username__icontains=q))
+        q_low = q.lower()
+        professors = [
+            p for p in professors
+            if q_low in p.nom.lower() or q_low in p.cognoms.lower()
+            or q_low in (p.email or '').lower()
+            or (p.user and q_low in p.user.username.lower())
+        ]
+    for p in professors:
+        p.primera_classe = min((c.data for c in p.classes.all()), default=date(2023, 1, 1))
     return render(request, 'gestio/admin_profes.html', {'professors': professors, 'q': q})
 
 
