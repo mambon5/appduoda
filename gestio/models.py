@@ -81,9 +81,9 @@ class Professor(models.Model):
     # Trams de preus per hora segons nº d'alumnes
     preu_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00)
     preu_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00)
-    preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=21.00)
-    preu_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=25.00)
-    preu_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=25.00)
+    preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00)
+    preu_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00)
+    preu_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00)
     es_admin = models.BooleanField(default=False, verbose_name="És administrador")
 
     class Meta:
