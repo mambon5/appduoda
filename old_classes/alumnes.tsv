@@ -1,0 +1,135 @@
+id_alumne	acronim	nom	telefon	email	adreça	data_inici	data_registre	paga_hora	profe_hora
+1	martinalopezsalsench18	Martina Lopez Salsench	651545309	na@gmail.com	c gomis 30, baix-2	2023-11-20	NULL	0	0
+2	danielalopezsalsench73	Daniela Lopez Salsench	651545309	na@gmail.com	c gomis 30, baix-2	2022-11-30	NULL	0	0
+3	ianfillcarmepont61	Ian fill carme pont	0034629074100	na@gmail.com	Passeig Garcia Faria 21-23, pis 10 porta 4	2021-11-30	NULL	0	0
+4	yassinkhalifillasmee1	Yassin Khali fill Asmee	632767537	na@gmail.com	c sicilia 232 3-3	2023-09-13	NULL	0	0
+5	paularuizmarin37	Paula Ruiz Marín	607464589	marincaro039@gmail.com	carrer diputacio 399, vivari napols	2023-10-02	NULL	0	0
+6	leoescolasuissabalmes41	Leo escola suissa balmes	686157751	na@gmail.com	c balmes 177, 1r 1a	2023-10-25	NULL	0	0
+7	laszloamician3	Laszlo amic ian 	610246052	na@gmail.com	na	2023-12-15	NULL	0	0
+8	lauramiro85	Laura Miró 	61	na@gmail.com	Villa olimpica	2023-12-18	NULL	0	0
+9	luarargentinastadria23	Luar argentina st adrià	671854733	na@gmail.com	c/valencia 28 sobreatico 2a	2024-01-11	NULL	0	0
+10	jasonschmollamician60	Jason Schmoll amic ian	607080670	na@gmail.com	vila olimpica	2023-02-20	NULL	0	0
+11	bernardobuenosairessocial45	Bernardo buenos aires social	620788004	na@gmail.com	c/buenos aires 38 3r 1a	2024-01-17	NULL	0	0
+12	amygermanajason75	Amy germana Jason	637649719	na@gmail.com	vila olimpica	2024-01-23	NULL	0	0
+13	victordealbert99	Victor de Albert	626210939	na@gmail.com	c milanesat 17, 1 2	2024-01-22	NULL	0	0
+14	matiasdealbert1	Matias de Albert	626210939	na@gmail.com	c milanesat 17, 1 2	2024-01-23	NULL	0	0
+15	myriamreina84	Myriam Reina	681259297	na@gmail.com	Carrer dels dominics 25	2022-02-02	NULL	0	0
+16	andrewneyrapilares5	Andrew neyra pilares	641261629	na@gmail.com	Concili de trento 106, 6-1	2024-02-07	NULL	0	0
+17	erosleoviajulia67	Eros Leo via julia	642553686	na@gmail.com	carrer del vinyar 74 baixos 1a	2024-02-14	NULL	0	0
+18	helenafillaireneescolasuissa7	Helena filla Irene escola suissa	639707410	na@gmail.com	carrer Llacuna 114 barcelona	2024-02-28	NULL	0	0
+19	xavierrafatjunior4	Xavier Rafat Júnior 	0034622153018	na@gmail.com	Carrer manuel girona 42 5 2	2024-04-11	NULL	0	0
+20	gaelgracia3	Gael gracia	665531193	na@gmail.com	Carrer Santa Magdalena 11	2024-05-15	NULL	0	0
+21	luciajimenezcamacho98	Lucía Jiménez Camacho	611476744	luciajimcam@gmail.com	Madrid, URJC	2024-05-24	NULL	0	0
+22	olgamasferrerlescorts5	Olga masferrer les corts	648665556	na@gmail.com	Dolors Masferrer 20 1 6	2024-05-27	NULL	0	0
+23	alfonsometodosmaturjc48	Alfonso metodos mat URJC	658079251	na@gmail.com	madrid	2024-06-24	NULL	0	0
+24	brunoganduixer3363	Bruno ganduixer 33	635598111	na@gmail.com	Carrer ganduixer 33 2n 1a	2024-09-12	NULL	0	0
+25	zoefolch1	Zoe Folch	00376378387	na@gmail.com	sagrada familia	2024-09-26	NULL	0	0
+26	abril51	Abril Rivero arquitecta	00376672006	na@gmail.com	andorra, viu a barcelona	2024-10-09	NULL	0	0
+27	angelabiomed94	Angela biomed	677649521	na@gmail.com	barcelona	2024-10-15	NULL	0	0
+28	franlapau15	Fran La pau	640081590	na@gmail.com	Carrer duoda 21	2024-11-06	NULL	0	0
+29	elharyfillsouhaila72	elHary Fill souhaila	610805701	na@gmail.com	Sagrada familia 	2024-11-18	NULL	0	0
+30	leonaderrizos61	Leo Nader rizos	686609058	na@gmail.com	La pau	2025-01-14	NULL	0	0
+31	samuelijosepcarmen48	Samuel i Josep carmen	673592711	na@gmail.com	la pau	2025-01-02	NULL	0	0
+32	nicolefillaedith79	Nicole filla edith	689550252	na@gmail.com	la pau	2025-01-08	NULL	0	0
+33	montserratmangot15	Montserrat Mangot	659972167	na@gmail.com	c sardenya 516	2025-01-17	NULL	0	0
+34	albabusquet76	Alba Busquet	661039619	na@gmail.com	la pau	2025-01-20	NULL	0	0
+35	alejandroandreufernandez36	Alejandro Andreu Fernández	607586470	na@gmail.com	sant martí	2025-01-21	NULL	0	0
+36	qmaxilimcalendari78	Q Maxilim calendari	34647671365	quality@maxilim.com	Granollers	2025-01-23	NULL	0	0
+37	susettetapiastorres57	Susette Tapias Torres	633687439	lordeday5@gmail.com	Sant Martí	2025-01-24	NULL	0	0
+38	luisflorit44	Luis Florit	687902703	lusflorit@gmail.com	Les Corts	2025-01-31	NULL	0	0
+39	gabrieloterocs78	Gabriel Otero cs	685872750	na@gmail.com	la pau	2025-02-03	NULL	0	0
+40	alfonsomontcada45anys94	Alfonso montcada 45 anys	655410269	na@gmail.com	montcada i reixac	2025-02-05	NULL	0	0
+41	noramiquel3	Nora Miquel	622118507	na@gmail.com	La pau	2025-02-11	NULL	0	0
+42	mateodelgadofritz22	Mateo Delgado Fritz	676999603	na@gmail.com	eixample	2025-02-25	NULL	0	0
+43	renzocastrogarcia25	Renzo Castro García	641639998	sebasticastrogarcia@gmail.com	La pau	2025-03-06	NULL	0	0
+44	fistonlinesindicat7	FIST online sindicat	61111161	info@fist.cat	La selva de mar	2025-03-15	NULL	0	0
+45	edithfisicaub94	Edith fisica ub	637603526	na@gmail.com	la pau	2025-03-25	NULL	0	0
+46	palbobatxilims28	Palbo batxi lims	666666	na@gmail.com	la pau	2025-04-16	2025-04-16 14:33:13	0	0
+47	alexalonsoiesbernatmetge42	Alex Alonso ies bernat metge	626027514	na@gmail.com	la pau, fill de raquel	2025-04-24	2025-04-24 16:09:12	0	0
+48	albaiitziarcordoba2	Alba i Itziar cordoba	617408907	na@gmail.com	la pau	2025-05-08	2025-05-08 21:54:12	0	0
+49	joelcucalon94	Joel Cucalon	660848765	na@gmail.com	la pau c dolça de provença	2025-06-04	2025-06-04 02:07:08	0	0
+50	joanserrasalvemparc95	Joan Serra salvem parc	609512216	na@gmail.com	travessera de gràcia davant del parc entresòl 1a	2025-06-02	2025-06-04 02:09:00	0	0
+51	ceduoda6	CE Duoda	611	ceduoda@gmail.com	carrer duoda 21	2025-06-26	2025-06-26 19:42:10	0	0
+52	franrestrepo16	Fran Restrepo	722124085	donluca21em@hotmail.com	Santa Coloma	2025-07-01	2025-07-01 10:50:39	0	0
+53	bruceherbasvega36	Bruce Herbas Vega	631174460	na@gmail.com	la pau	2025-07-07	2025-07-07 12:51:19	0	0
+54	alexandermontgatarge35	Alexander Montgat arge	682041877	na@gmail.com	Montgat	2025-07-11	2025-07-11 14:25:07	0	0
+55	alexdelgado20	Alex Delgado	600348373	na@gmail.com	la pau	2025-08-20	2025-08-20 13:18:56	0	0
+56	joanramirez2neso57	Joan Ramírez 2n eso	628735292	ma@gmail.com	la pau	2025-09-02	2025-09-02 13:52:53	0	0
+57	gaslytics54	gaslytics	0041787486437	dani.florit@gmail.com	suissa	2025-09-11	2025-09-11 20:24:21	0	0
+58	guillem2nbatxi89	Guillem 2n batxi	679610028	na@gmail.com	la pau	2025-09-29	2025-09-29 17:54:45	0	0
+59	marietulapau40	Marietu la pau	632011659	na@gmail.com	la pau	2025-10-08	2025-10-08 17:20:16	0	0
+60	marccqdaw19	Marc C Q Daw	653156857	na@gmail.com	la pau	2025-10-10	2025-10-10 14:07:27	0	0
+61	oliverfillyolanda6eprimaria76	Oliver fill yolanda 6e primaria	695167293	na@gmail.com	la pau	2025-10-09	2025-10-10 14:08:23	0	0
+62	amrlaarbi76	Amr laarbi	663696000	na@gmail.com	trinitat vella	2025-10-09	2025-10-10 14:09:09	0	0
+63	amiradebouni78	Amira Debouni	663696000	na@gmail.com	trinitat vella	2025-10-09	2025-10-10 14:09:39	0	0
+64	camila,joel,silvana2	Camila, Joel, Silvana	698684891	na@gmail.com	la pau	2025-10-10	2025-10-10 14:10:56	0	0
+65	hantprogramaciojava37	Hant programació Java	633941200	na@gmail.com	la pau	2025-10-16	2025-10-16 16:49:40	0	0
+66	mireiadelgado35	Mireia Delgado	696524026	na@gmail.com	rambla prim	2025-10-20	2025-10-20 17:39:57	0	0
+67	gerardlondonogallardo5	Gerard Londoño Gallardo	613166275	na@gmail.com	la pau	2025-10-21	2025-10-21 16:55:08	0	0
+68	nikokhuskivadze85	Niko Khuskivadze	622732786	na@gmail.com	Arc de triomf	2025-10-22	2025-10-22 20:11:23	0	0
+69	inversionsnescolam58	inversions nescolam	66666666	na@gmail.com	trinitat vella	2025-10-28	2025-10-28 12:58:14	0	0
+70	janarodeo4	Jana Rodeo	616161616	na@gmail.com	la pau	2025-10-31	2025-10-31 18:52:54	0	0
+71	lorisfillruth63	Loris fill ruth	681301756	na@gmail.com	ciutat vella	2025-11-03	2025-11-03 22:03:35	0	0
+72	marclara81	Marc Lara	678002424	na	la verneda	2025-11-20	2025-11-20 20:08:00	0	0
+73	adriagauthier56	Adrià Gauthier	607417010	na@gmail.com	la pau	2025-11-25	2025-11-25 20:14:16	0	0
+74	calixtacolldefors56	Calixta Coll de Fors	670845392	calixtacolldefors@gmail.com	pl molina	2025-11-27	2025-11-27 14:14:21	0	0
+75	hectoradaraizanangles34	Hector Adara Izan anglès	640532469	na@gmail.com	la pau	2025-12-10	2025-12-10 18:09:31	0	0
+76	janlozano70	Jan lozano	656323001	na@gmail.com	la verneda	2025-12-12	2025-12-12 19:51:46	0	0
+77	nuoxifillaluisa76	Nuoxi filla Luisa	605600008	na@gmail.com	la verneda	2025-12-12	2025-12-12 20:04:48	0	0
+78	janhurtado18	Jan Hurtado	647608875	na@gmail.com	la pau	2026-01-19	2026-01-19 19:58:41	0	0
+79	keirafillagema68	Keira filla Gema	645304450	na@gmail.com	la pau	2026-01-26	2026-01-26 17:41:36	0	0
+80	emaienzocatala1	Ema i Enzo catala	1	na@gmail.com	la pau	2026-02-09	2026-02-09 19:23:03	0	0
+81	evamillet36	Eva Millet	605882596	na@gmailcom	tres torres	2026-02-17	2026-02-17 16:59:54	0	0
+82	valeriahonduras46	valeria honduras	6666	æ@	la pau	2026-02-18	2026-02-18 18:10:30	0	0
+83	victorhug66	Victor Hugo	670429738	na@nescolam.com	la verneda	2026-02-20	2026-02-20 16:39:57	0	0
+84	itziarfillapatxi11	Itziar filla patxi	627849439	na@nescolam	la pau	2026-02-24	2026-02-24 12:48:18	0	0
+85	alianimohammad70	Alian i Mohammad	662578380	na@nescolam	la pau	2026-02-24	2026-02-24 19:36:16	0	0
+86	yassiddebouni22	Yassid Debouni	111111	na@gmail.com	trinitat vella	2026-02-27	2026-02-27 19:33:03	0	0
+87	alicebolivia35	Alice bolivia	72	na@gmail.com	la pau	2026-03-02	2026-03-02 20:27:06	0	0
+88	guillemvilar68	Guillem Vilar	630099949	na@gmaicl.om	la pau	2026-03-03	2026-03-03 20:15:11	0	0
+89	emiliobejarano64	Emilio Bejarano	6262626	na@gmail.com	la pau	2026-03-10	2026-03-10 20:04:20	0	0
+90	francisco4teso67	francisco 4t eso	31313131	na@gmail.com	La pau	2026-03-11	2026-03-11 19:33:42	0	0
+91	raulalumnepython47	Raul alumne python	611102839	na@gmail.com	la pau	2026-03-19	2026-03-19 14:29:45	0	0
+92	ziptip47	ZipTip	627362899	na@nescolam.com	Plaça Urquinaona 1	2026-03-25	2026-03-25 16:26:51	0	0
+93	salmaballabriga14	Salma Ballabriga	699537263	na@nescolam.com	la pau	2026-04-08	2026-04-08 19:32:36	0	0
+94	antuanrojovilchez73	antuan rojo vilchez	626266262	na@gmail.com	la pau	2026-04-13	2026-04-13 18:10:28	0	0
+95	josiasosuna45	Josías Osuna	6666666	na@nescolam.com	ce duoda	2026-04-16	2026-04-16 20:23:31	0	0
+96	nestorialejandroserena87	Nestor i alejandro serena	669348961	na@gmail.com	la pau	2026-04-21	2026-04-21 21:04:34	0	0
+97	ikeraznar20	Iker aznar	690082010	na@gmail.com	la pau	2026-04-22	2026-04-22 17:51:46	0	0
+98	samuel3resoquimica82	samuel 3r eso química	6363636	ma@gmail.com	la pau	2026-05-01	2026-05-01 14:08:50	0	0
+99	irenelalueza19	Irene Lalueza	635433280	na@gmail.com	la pau	2026-05-04	2026-05-04 19:04:05	0	0
+100	laiasisquella63	Laia sisquella	652124445	na@gmail.com	la pau	2026-05-05	2026-05-05 20:28:05	0	0
+101	janalopezbueno48	Jana López Bueno	652871409	na@gmail.com	la pau	2026-06-03	2026-06-03 17:51:03	0	0
+102	mijaelporras51	Mijael Porras	622874128	na@gmail.com	la pau	2026-06-10	2026-06-10 12:28:51	0	0
+103	ronkai97	Ronkai	688111808	na@gmail.com	la pau	2026-06-28	2026-06-28 17:54:39	0	0
+104	coordinadoraverda23	Coordinadora verda	666666666	contacte@coordinadoraverda.cat	gràcia, barcelona	2026-07-14	2026-07-14 20:10:34	0	0
+105	zichenfillyingliu97	Zichen fill Ying Liu	688111808	na@gmail.com	la pau	2026-08-05	2026-08-05 13:27:58	0	0
+106	yoliijunyi93	Yoli i Junyi	610662445	na@gmail.com	la pau	2026-08-05	2026-08-05 13:31:35	0	0
+107	mikellafillajasminprimaria85	Mikella filla Jasmin primaria	0	na@gmail.com	La pau	2026-08-10	2026-08-10 13:41:58	0	0
+108	moiraxinesa76	Moira xinesa	6666666	na@gmail.com	la pau	2026-08-19	2026-08-19 15:34:08	0	0
+109	mahvish,zile,kaynaat+297	Mahvish, Zile, Kaynaat + 2	0	na@gmail.com	la pau	2026-09-07	2026-09-07 20:03:43	0	0
+110	davidandreu73	david andreu	649147338	na@gmail.com	la pau	2026-09-07	2026-09-07 20:04:31	0	0
+111	biellopezvalencia36	Biel Lopez Valencia	679198654	na@gmail.com	la pau	2026-09-08	2026-09-08 15:45:25	0	0
+112	martinaargbadalona33	Martina arg badalona	661646543	na@gmail.com	Badalona	2026-09-15	2026-09-15 18:54:57	0	0
+113	zahrafaheem64	Zahra Faheem	655555572	na@gmail.com	la pau	2026-09-24	2026-09-24 02:38:51	0	0
+114	joantorresadult70	Joan Torres adult	611180847	na@gmail.com	la pau	2026-09-30	2026-09-30 03:12:58	0	0
+115	alexia1rbatxisocial77	Alexia 1r batxi social	660506973	na@gmail.com	la pau	2026-09-30	2026-09-30 03:19:49	0	0
+116	mateogermamartinacarola29	Mateo germà martina carola	6616446543	na@gmail.com	badalona	2026-10-01	2026-10-01 20:00:50	0	0
+117	tianafillabridget85	Tiana filla Bridget	654239183	na@gmail.co	la pau	2026-10-01	2026-10-01 20:02:17	0	0
+118	marielfillabridget97	Mariel filla Bridget 	654239183	na@gmail.com	la pau	2026-10-02	2026-10-02 23:13:50	0	0
+119	rubirezabala61	Rubí Rezabala	625330358	na@gmail.com	trinitat nova	2026-10-02	2026-10-02 23:17:05	0	0
+120	thaniafillaeduardo20	Thania filla eduardo	681999004	na@gmail.com	la pau	2026-10-08	2026-10-08 21:21:05	0	0
+121	elsamunoz1rbatxi78	Elsa Muñoz 1r batxi	0	na@gmail.com	la pau	2026-10-10	2026-10-10 00:31:21	0	0
+122	davidcortes4heso90	David Cortés 4h eso	0	na@gmail.com	la pau	2026-10-13	2026-10-14 03:58:02	0	0
+123	noorbouhassoun1rbatxi57	Noor Bouhassoun 1r batxi	0	na@gmail.com	la pau	2026-10-15	2026-10-15 21:05:20	0	0
+124	adarafillaaida4nens53	adara filla aida 4 nens	0	na@gmail.com	la pau	2026-10-20	2026-10-20 20:18:35	0	0
+125	noorbouhassoun100	Noor Bouhassoun 	626695213	na@gmail.com	la pau	2026-10-21	2026-10-21 19:12:31	0	0
+126	inubatxiquimica46	Inu batxi química	640077985	na@gmail.com	la pau	2026-11-02	2026-11-02 20:24:35	0	0
+127	mariaacero42	Maria Acero	622104551	na@gmail.com	la pau	2026-11-04	2026-11-04 19:46:58	0	0
+128	nikolaifillmamasha49	Nikolai fill mamasha	663683531	na@gmail.com	La Pau	2026-11-10	2026-11-10 20:40:12	0	0
+129	laiasoriano22	Laia Soriano	648038908	na@gmail.com	la pau	2026-11-12	2026-11-12 21:08:09	0	0
+130	nuriatorralba76	Núria Torralba	636619159	na@gmail.com	sant martí	2026-11-20	2026-11-20 18:45:43	0	0
+131	patximunitateguidonostieade91	Patxi Munitategui don osti eade	669819325	patximuniategui@icloud.com	nidea	2026-11-23	2026-11-23 15:12:45	0	0
+132	guillemlopezes72	Guillem  lopez eso	666369901	na@gmail.com	la pau	2026-11-23	2026-11-23 20:09:56	0	0
+133	ailinli100	Ailin Li	666637072	na@gmail.com	la pau	2026-12-04	2026-12-04 14:56:27	0	0
+134	nargissamani51	Nargis Samani 	661546898	na@gmail.com	la pau	2026-12-04	2026-12-04 19:52:18	0	0
