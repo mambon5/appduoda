@@ -684,10 +684,12 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertEqual(resp_pdf.status_code, 200)
         self.assertTrue(resp_pdf.content.startswith(b'%PDF-'))
 
-        # Menú superadmin té submenús mòbil separats
+        # Menú superadmin té submenús mòbil separats i botó seleccionar/desseleccionar tots els profes
         self.assertContains(resp_liq, 'Gestió Docent')
         self.assertContains(resp_liq, 'Administració i Finances')
         self.assertContains(resp_liq, reverse('despeses_negoci'))
+        self.assertContains(resp_liq, 'id="toggle-all-profs-btn"')
+        self.assertContains(resp_liq, 'toggleAllProfs()')
 
         # Editar i eliminar despesa -> registrat a RegistreCanvi
         self.client.post(reverse('editar_despesa_negoci', args=[d_aigua.pk]), {
@@ -741,6 +743,59 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertFalse(pag_prof_empty.is_valid())
         for field in ('professor', 'data', 'import_pagat', 'metode_pagament'):
             self.assertIn(field, pag_prof_empty.errors)
+
+    def test_dashboard_profe_pagination_and_month_filter(self):
+        self.client.force_login(self.user_prof)
+        today = datetime.date.today()
+        # Crea 12 classes al mes actual i 1 classe en 7 mesos diferents anteriors
+        for i in range(12):
+            c = Classe.objects.create(
+                data=today,
+                hora_inici=datetime.time(9 + (i % 8), 0),
+                durada_minuts=60,
+                professor=self.prof,
+                comentaris=f"Classe actual {i}",
+            )
+            c.alumnes.add(self.alumne)
+
+        for m_offset in range(1, 8):
+            y = today.year
+            m = today.month - m_offset
+            while m <= 0:
+                m += 12
+                y -= 1
+            c_old = Classe.objects.create(
+                data=datetime.date(y, m, 10),
+                hora_inici=datetime.time(16, 0),
+                durada_minuts=60,
+                professor=self.prof,
+                comentaris=f"Classe antiga {m_offset}",
+            )
+            c_old.alumnes.add(self.alumne)
+
+        # Per defecte: màxim 6 mesos i màxim 10 classes del mes actual
+        resp_default = self.client.get(reverse('dashboard_profe'))
+        self.assertEqual(resp_default.status_code, 200)
+        self.assertEqual(len(resp_default.context['resum_mensual']), 6)
+        self.assertTrue(resp_default.context['has_more_mesos'])
+        self.assertContains(resp_default, '+6')
+        self.assertEqual(len(resp_default.context['classes_visibles']), 10)
+        self.assertEqual(resp_default.context['total_classes_mes'], 12)
+        self.assertTrue(resp_default.context['has_more_classes'])
+        self.assertContains(resp_default, '+10')
+
+        # +6 mesos i +10 classes
+        resp_more = self.client.get(reverse('dashboard_profe') + '?mesos_limit=12&classes_limit=20')
+        self.assertEqual(len(resp_more.context['resum_mensual']), 8)
+        self.assertFalse(resp_more.context['has_more_mesos'])
+        self.assertEqual(len(resp_more.context['classes_visibles']), 12)
+        self.assertFalse(resp_more.context['has_more_classes'])
+
+        # Clicar un altre mes (novembre 2026: c1 del setUp + c_old amb m_offset=1) mostra només les classes i setmanes d'aquell mes
+        resp_nov = self.client.get(reverse('dashboard_profe') + '?mes=2026-11')
+        self.assertEqual(resp_nov.context['mes_sel'], '2026-11')
+        self.assertEqual(len(resp_nov.context['classes_visibles']), 2)
+        self.assertEqual(len(resp_nov.context['resum_setmanal']), 1)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])

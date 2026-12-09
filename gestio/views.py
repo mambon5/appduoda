@@ -221,6 +221,7 @@ def _group_professor_by_period(classes, pagaments_rebuts, key_fn, label_fn):
 
     return [
         {
+            'key': key,
             'label': label_fn(key),
             'num_classes': buckets[key]['num_classes'],
             'hores': buckets[key]['hores'].quantize(Decimal('0.01')),
@@ -269,17 +270,50 @@ def dashboard_profe_view(request):
     total_meritat = sum((Decimal(str(c.cost_professor)) for c in classes_list), Decimal('0.00'))
     total_pagat = sum((p.import_pagat for p in pagaments_rebuts), Decimal('0.00'))
 
+    mes_sel = request.GET.get('mes', '').strip()
+    if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
+        mes_sel = date.today().strftime('%Y-%m')
+
+    try:
+        mesos_limit = max(6, int(request.GET.get('mesos_limit', 6)))
+    except (TypeError, ValueError):
+        mesos_limit = 6
+
+    try:
+        classes_limit = max(10, int(request.GET.get('classes_limit', 10)))
+    except (TypeError, ValueError):
+        classes_limit = 10
+
+    resum_mensual_all = _group_professor_by_period(classes_list, pagaments_rebuts, _month_key, _month_label)
+    resum_mensual = resum_mensual_all[:mesos_limit]
+    has_more_mesos = len(resum_mensual_all) > mesos_limit
+
+    classes_mes = [c for c in classes_list if _month_key(c.data) == mes_sel]
+    pagaments_mes = [pp for pp in pagaments_rebuts if _month_key(pp.data) == mes_sel]
+    resum_setmanal_mes = _group_professor_by_period(classes_mes, pagaments_mes, _week_key, _week_label)
+    classes_visibles = classes_mes[:classes_limit]
+    has_more_classes = len(classes_mes) > classes_limit
+
     return render(request, 'gestio/dashboard_profe.html', {
         'form': form,
         'professor': professor,
         'classes': classes,
+        'total_classes_count': len(classes_list),
+        'classes_visibles': classes_visibles,
+        'total_classes_mes': len(classes_mes),
+        'classes_limit': classes_limit,
+        'has_more_classes': has_more_classes,
+        'mes_sel': mes_sel,
+        'mes_sel_label': _month_label(mes_sel),
+        'mesos_limit': mesos_limit,
+        'has_more_mesos': has_more_mesos,
         'pagaments_rebuts': pagaments_rebuts,
         'total_hores': total_hores,
         'total_meritat': total_meritat,
         'total_pagat': total_pagat,
         'pendent_cobrar': total_meritat - total_pagat,
-        'resum_mensual': _group_professor_by_period(classes_list, pagaments_rebuts, _month_key, _month_label),
-        'resum_setmanal': _group_professor_by_period(classes_list, pagaments_rebuts, _week_key, _week_label),
+        'resum_mensual': resum_mensual,
+        'resum_setmanal': resum_setmanal_mes,
     })
 
 @login_required

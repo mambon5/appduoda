@@ -54,7 +54,7 @@
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
         <div style="background: #f8fafc; border: 1px solid var(--border); padding: 1rem; border-radius: 0.5rem;">
             <span style="color: #64748b; font-size: 0.78rem; font-weight: 600;">CLASSES / HORES</span>
-            <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">{{ classes.count }} ({{ total_hores }} h)</div>
+            <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">{{ total_classes_count }} ({{ total_hores }} h)</div>
         </div>
         <div style="background: #eff6ff; border: 1px solid #dbeafe; padding: 1rem; border-radius: 0.5rem;">
             <span style="color: var(--primary); font-size: 0.78rem; font-weight: 600;">DINERS MERITATS</span>
@@ -72,7 +72,7 @@
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
         <div>
-            <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Per Mes</h4>
+            <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Per Mes <small style="font-weight: 400; color: #64748b;">(clica un mes per veure'n setmanes i classes)</small></h4>
             <div style="overflow-x: auto;">
                 <table>
                     <thead>
@@ -85,8 +85,12 @@
                     </thead>
                     <tbody>
                         {% for r in resum_mensual %}
-                        <tr>
-                            <td><strong>{{ r.label }}</strong></td>
+                        <tr {% if r.key == mes_sel %}style="background-color: #eff6ff;"{% endif %}>
+                            <td>
+                                <a href="?mes={{ r.key }}&mesos_limit={{ mesos_limit }}" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                                    {{ r.label }}{% if r.key == mes_sel %} ●{% endif %}
+                                </a>
+                            </td>
                             <td style="text-align: center;">{{ r.num_classes }} ({{ r.hores }} h)</td>
                             <td style="text-align: right; font-weight: 600;">{{ r.meritat|floatformat:2 }} €</td>
                             <td style="text-align: right; color: #166534; font-weight: 600;">{{ r.pagat|floatformat:2 }} €</td>
@@ -97,10 +101,15 @@
                     </tbody>
                 </table>
             </div>
+            {% if has_more_mesos %}
+            <div style="margin-top: 0.75rem; text-align: center;">
+                <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit|add:6 }}&classes_limit={{ classes_limit }}" class="btn btn-secondary btn-sm">+6</a>
+            </div>
+            {% endif %}
         </div>
 
         <div>
-            <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Per Setmana</h4>
+            <h4 style="margin: 0 0 0.75rem 0; color: var(--primary);">Setmanes de {{ mes_sel_label }}</h4>
             <div style="overflow-x: auto;">
                 <table>
                     <thead>
@@ -120,7 +129,7 @@
                             <td style="text-align: right; color: #166534; font-weight: 600;">{{ r.pagat|floatformat:2 }} €</td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense dades setmanals.</td></tr>
+                        <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense dades en aquest mes.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -156,9 +165,9 @@
 </div>
 
 <div class="card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <h3 style="margin: 0;">Últimes classes registrades</h3>
-        <span style="font-size: 0.9rem; color: #64748b;">Total: {{ classes.count }} classes</span>
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+        <h3 style="margin: 0;">Últimes classes fetes — {{ mes_sel_label }}</h3>
+        <span style="font-size: 0.9rem; color: #64748b;">Mostrant {{ classes_visibles|length }} de {{ total_classes_mes }} classes</span>
     </div>
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse;">
@@ -172,7 +181,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for classe in classes %}
+                {% for classe in classes_visibles %}
                 <tr style="border-bottom: 1px solid var(--border);">
                     <td style="padding: 0.75rem; white-space: nowrap;">
                         <strong>{{ classe.data|date:"d/m/Y" }}</strong><br>
@@ -207,12 +216,17 @@
                 {% empty %}
                 <tr>
                     <td colspan="5" style="padding: 2rem; text-align: center; color: #64748b;">
-                        Encara no has registrat cap classe. Fes servir el formulari superior per començar!
+                        No hi ha classes registrades en aquest mes ({{ mes_sel_label }}).
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% if has_more_classes %}
+    <div style="margin-top: 1rem; text-align: center;">
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&classes_limit={{ classes_limit|add:10 }}" class="btn btn-secondary btn-sm">+10</a>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

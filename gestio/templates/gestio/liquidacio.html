@@ -82,9 +82,14 @@
     </div>
 
     <!-- SECCIÓ 1: LIQUIDACIÓ PER PROFESSOR -->
-    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 1.5rem; margin-bottom: 0.75rem;">
-        1. Liquidació per Professor (Salari segons trams propis)
-    </h2>
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; margin-bottom: 0.75rem;">
+        <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin: 0;">
+            1. Liquidació per Professor (Salari segons trams propis)
+        </h2>
+        <button type="button" id="toggle-all-profs-btn" class="btn btn-secondary btn-sm" onclick="toggleAllProfs()">
+            Desseleccionar tots
+        </button>
+    </div>
     <div style="overflow-x: auto; margin-bottom: 2rem;">
         <table>
             <thead>
@@ -298,9 +303,25 @@
         document.getElementById('wrap-setmana').style.display = (p === 'setmana') ? 'block' : 'none';
     }
 
+    function toggleAllProfs() {
+        const cbs = document.querySelectorAll('.prof-include-cb');
+        const allChecked = Array.from(cbs).every(el => el.checked);
+        cbs.forEach(function(el) {
+            el.checked = !allChecked;
+            el.closest('tr').style.opacity = el.checked ? '1' : '0.45';
+        });
+        recalcLiquidacio(null);
+    }
+
     function recalcLiquidacio(cb) {
         if (cb) {
             cb.closest('tr').style.opacity = cb.checked ? '1' : '0.45';
+        }
+        const allCbs = document.querySelectorAll('.prof-include-cb');
+        const toggleBtn = document.getElementById('toggle-all-profs-btn');
+        if (toggleBtn && allCbs.length > 0) {
+            const allChecked = Array.from(allCbs).every(el => el.checked);
+            toggleBtn.textContent = allChecked ? 'Desseleccionar tots' : 'Seleccionar tots';
         }
         const totalIngressos = parseFloat("{{ total_recaptat|default:'0' }}".replace(',', '.')) || 0;
         const totalNegoci = parseFloat("{{ total_despeses_negoci|default:'0' }}".replace(',', '.')) || 0;
