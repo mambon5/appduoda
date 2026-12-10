@@ -217,9 +217,42 @@
         </table>
     </div>
 
-    <!-- SECCIÓ 4: DESGLOSSAMENT MENSUAL I SETMANAL -->
+    <!-- SECCIÓ 4: SALARIS PAGATS A PROFESSORS -->
     <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
-        4. Desglossament per Mes
+        4. Salaris Pagats a Professors (Despesa)
+    </h2>
+    <div style="overflow-x: auto; margin-bottom: 2rem;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Professor</th>
+                    <th>Concepte</th>
+                    <th>Mètode</th>
+                    <th style="text-align: right;">Import</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pp in pagaments_professors %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ pp.data|date:"d/m/Y" }}</td>
+                    <td><strong>{{ pp.professor }}</strong></td>
+                    <td style="color: #64748b;">{{ pp.concepte|default:"-" }}</td>
+                    <td>{{ pp.metode_pagament }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #b91c1c; white-space: nowrap;">-{{ pp.import_pagat|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="color: #64748b; text-align: center;">No hi ha salaris pagats en aquest període.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- SECCIÓ 5: DESGLOSSAMENT MENSUAL I SETMANAL -->
+    <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
+        5. Desglossament per Mes
     </h2>
     <div style="overflow-x: auto; margin-bottom: 2rem;">
         <table>
@@ -256,7 +289,7 @@
     </div>
 
     <h2 style="font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem;">
-        5. Desglossament per Setmana
+        6. Desglossament per Setmana
     </h2>
     <div style="overflow-x: auto;">
         <table>

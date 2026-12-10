@@ -119,10 +119,29 @@ def generar_liquidacio_pdf(ctx):
         align_right_cols=(5,),
     ))
 
-    # 5. Desglossament per Mes i Setmana
+    # 5. Salaris Pagats a Professors
+    elements.append(Paragraph("5. Salaris Pagats a Professors (Despesa)", h2_style))
+    sal_rows = [["Data", "Professor", "Concepte", "Mètode", "Import"]]
+    for pp in ctx.get('pagaments_professors', []):
+        sal_rows.append([
+            pp.data.strftime('%d/%m/%Y'),
+            str(pp.professor),
+            pp.concepte or "-",
+            pp.metode_pagament,
+            f"-{pp.import_pagat:.2f} €",
+        ])
+    if len(sal_rows) == 1:
+        sal_rows.append(["-", "Sense salaris pagats en aquest període", "-", "-", "0.00 €"])
+    elements.append(_styled_table(
+        sal_rows,
+        col_widths=[22 * mm, 46 * mm, 62 * mm, 26 * mm, 24 * mm],
+        align_right_cols=(4,),
+    ))
+
+    # 6. Desglossament per Mes i Setmana
     for titol, rows in [
-        ("5. Desglossament Mensual", ctx['desglossament_mensual']),
-        ("6. Desglossament Setmanal", ctx['desglossament_setmanal']),
+        ("6. Desglossament Mensual", ctx['desglossament_mensual']),
+        ("7. Desglossament Setmanal", ctx['desglossament_setmanal']),
     ]:
         elements.append(Paragraph(titol, h2_style))
         t_rows = [["Període", "Ingressos", "Salaris Merit.", "Salaris Pag.", "Desp. Negoci", "Marge Net"]]
