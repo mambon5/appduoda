@@ -16,7 +16,7 @@ from .forms import (
     ProfessorRegistrationForm, ProfessorEditForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
     DespesaNegociForm, AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
 )
-from .pdf_utils import generar_liquidacio_pdf
+from .pdf_utils import generar_liquidacio_pdf, generar_classes_pdf, generar_ingressos_pdf
 from django.contrib.auth.models import User
 from decimal import Decimal
 from datetime import date
@@ -420,6 +420,169 @@ def ingressos_view(request):
         'recaudador_sel': recaudador_id,
         'alumne_sel': alumne_id,
     })
+
+
+def _get_filtered_ingressos(request):
+    recaudador_id = request.GET.get('recaudador', '').strip()
+    alumne_id = request.GET.get('alumne', '').strip()
+    qs = PagamentAlumne.objects.prefetch_related('alumnes').select_related(
+        'recaudador', 'recaudador__professor_profile'
+    ).order_by('-data', '-id')
+    if recaudador_id.isdigit():
+        qs = qs.filter(recaudador_id=int(recaudador_id))
+    if alumne_id.isdigit():
+        qs = qs.filter(alumnes__id=int(alumne_id)).distinct()
+    ingressos_list = list(qs)
+
+    buckets = defaultdict(lambda: {'count': 0, 'import_total': Decimal('0.00'), 'hores': Decimal('0.00')})
+    for p in ingressos_list:
+        b = buckets[_month_key(p.data)]
+        b['count'] += 1
+        b['import_total'] += p.import_pagat
+        b['hores'] += p.hores_pagades
+
+    resum = [
+        {
+            'key': key,
+            'label': _month_label(key),
+            'count': buckets[key]['count'],
+            'import_total': buckets[key]['import_total'],
+            'hores': buckets[key]['hores'],
+        }
+        for key in sorted(buckets.keys(), reverse=True)
+    ]
+    return ingressos_list, resum
+
+
+@login_required
+def ingressos_export_view(request, fmt):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+    ingressos_list, resum = _get_filtered_ingressos(request)
+    if fmt == 'pdf':
+        pdf_bytes = generar_ingressos_pdf(resum, ingressos_list)
+        resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+        resp['Content-Disposition'] = 'attachment; filename="ingressos.pdf"'
+        return resp
+    if fmt == 'tsv':
+        lines = ["RESUM MENSUAL", "Mes\tPagaments\tHores\tTotal Ingressat (€)"]
+        for r in resum:
+            lines.append(f"{r['label']}\t{r['count']}\t{r['hores']:.2f}\t{r['import_total']:.2f}")
+        lines += ["", "TOTAL D'INGRESSOS", "Data\tRecaudador\tAlumne(s)\tHores\tMètode\tImport (€)\tConcepte"]
+        for p in ingressos_list:
+            alumnes_txt = ", ".join(f"{a.nom} {a.cognoms}" for a in p.alumnes.all())
+            rec = p.recaudador.username if p.recaudador else "-"
+            if p.recaudador and getattr(p.recaudador, 'professor_profile', None):
+                prof = p.recaudador.professor_profile
+                rec = f"{prof.nom} {prof.cognoms}"
+            lines.append(f"{p.data:%Y-%m-%d}\t{rec}\t{alumnes_txt}\t{p.hores_pagades:.2f}\t{p.metode_pagament}\t{p.import_pagat:.2f}\t{p.concepte or ''}")
+        resp = HttpResponse("\n".join(lines), content_type='text/tab-separated-values; charset=utf-8')
+        resp['Content-Disposition'] = 'attachment; filename="ingressos.tsv"'
+        return resp
+    return redirect('ingressos')
+
+
+def _get_filtered_classes(request):
+    professor_id = request.GET.get('professor', '').strip()
+    alumne_id = request.GET.get('alumne', '').strip()
+    qs = Classe.objects.select_related('professor').prefetch_related('alumnes').order_by('-data', '-hora_inici')
+    if professor_id.isdigit():
+        qs = qs.filter(professor_id=int(professor_id))
+    if alumne_id.isdigit():
+        qs = qs.filter(alumnes__id=int(alumne_id)).distinct()
+    classes_list = list(qs)
+
+    buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'meritat': Decimal('0.00')})
+    for c in classes_list:
+        b = buckets[_month_key(c.data)]
+        b['count'] += 1
+        b['hores'] += Decimal(c.durada_minuts) / Decimal('60')
+        b['meritat'] += Decimal(str(c.cost_professor))
+
+    resum = [
+        {
+            'key': key,
+            'label': _month_label(key),
+            'count': buckets[key]['count'],
+            'hores': buckets[key]['hores'].quantize(Decimal('0.01')),
+            'meritat': buckets[key]['meritat'],
+        }
+        for key in sorted(buckets.keys(), reverse=True)
+    ]
+    return classes_list, resum, professor_id, alumne_id
+
+
+@login_required
+def classes_llista_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden veure totes les classes.")
+        return redirect('home')
+
+    mes_sel = request.GET.get('mes', '').strip()
+    if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
+        mes_sel = date.today().strftime('%Y-%m')
+
+    try:
+        mesos_limit = max(6, int(request.GET.get('mesos_limit', 6)))
+    except (TypeError, ValueError):
+        mesos_limit = 6
+
+    try:
+        classes_limit = max(10, int(request.GET.get('classes_limit', 10)))
+    except (TypeError, ValueError):
+        classes_limit = 10
+
+    classes_list, resum_mensual_all, professor_id, alumne_id = _get_filtered_classes(request)
+    resum_mensual = resum_mensual_all[:mesos_limit]
+    has_more_mesos = len(resum_mensual_all) > mesos_limit
+
+    classes_mes = [c for c in classes_list if _month_key(c.data) == mes_sel]
+    classes_visibles = classes_mes[:classes_limit]
+    has_more_classes = len(classes_mes) > classes_limit
+
+    return render(request, 'gestio/classes_llista.html', {
+        'resum_mensual': resum_mensual,
+        'has_more_mesos': has_more_mesos,
+        'mesos_limit': mesos_limit,
+        'mes_sel': mes_sel,
+        'mes_sel_label': _month_label(mes_sel),
+        'classes_visibles': classes_visibles,
+        'total_classes_mes': len(classes_mes),
+        'total_hores_mes': sum((Decimal(c.durada_minuts) / Decimal('60') for c in classes_mes), Decimal('0.00')).quantize(Decimal('0.01')),
+        'total_meritat_mes': sum((Decimal(str(c.cost_professor)) for c in classes_mes), Decimal('0.00')),
+        'classes_limit': classes_limit,
+        'has_more_classes': has_more_classes,
+        'professors': Professor.objects.order_by('nom', 'cognoms'),
+        'alumnes': Alumne.objects.filter(actiu=True).order_by('nom', 'cognoms'),
+        'professor_sel': professor_id,
+        'alumne_sel': alumne_id,
+    })
+
+
+@login_required
+def classes_export_view(request, fmt):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+    classes_list, resum, _, _ = _get_filtered_classes(request)
+    if fmt == 'pdf':
+        pdf_bytes = generar_classes_pdf(resum, classes_list)
+        resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+        resp['Content-Disposition'] = 'attachment; filename="classes.pdf"'
+        return resp
+    if fmt == 'tsv':
+        lines = ["RESUM MENSUAL", "Mes\tClasses\tHores\tTotal Meritat (€)"]
+        for r in resum:
+            lines.append(f"{r['label']}\t{r['count']}\t{r['hores']:.2f}\t{r['meritat']:.2f}")
+        lines += ["", "TOTAL DE CLASSES", "Data\tHora\tProfessor\tAlumne(s)\tDurada (min)\tMeritat (€)\tComentaris"]
+        for c in classes_list:
+            alumnes_txt = ", ".join(f"{a.nom} {a.cognoms}" for a in c.alumnes.all())
+            lines.append(f"{c.data:%Y-%m-%d}\t{c.hora_inici:%H:%M}\t{c.professor}\t{alumnes_txt}\t{c.durada_minuts}\t{c.cost_professor:.2f}\t{(c.comentaris or '').replace(chr(9), ' ').replace(chr(10), ' ')}")
+        resp = HttpResponse("\n".join(lines), content_type='text/tab-separated-values; charset=utf-8')
+        resp['Content-Disposition'] = 'attachment; filename="classes.tsv"'
+        return resp
+    return redirect('classes_llista')
 
 
 def _save_with_audit(form, user, obj):

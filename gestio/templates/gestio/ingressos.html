@@ -10,7 +10,11 @@
                 Filtra per professor (recaudador) i alumne, i consulta els ingressos per mes.
             </p>
         </div>
-        <a href="{% url 'pagament_pares' %}" class="btn btn-gold btn-sm">+ Registrar Ingrés</a>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="{% url 'pagament_pares' %}" class="btn btn-gold btn-sm">+ Registrar Ingrés</a>
+            <a href="{% url 'ingressos_export' 'pdf' %}?{% if recaudador_sel %}recaudador={{ recaudador_sel }}&{% endif %}{% if alumne_sel %}alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">PDF</a>
+            <a href="{% url 'ingressos_export' 'tsv' %}?{% if recaudador_sel %}recaudador={{ recaudador_sel }}&{% endif %}{% if alumne_sel %}alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">TSV</a>
+        </div>
     </div>
 
     <form method="get" class="filter-form" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; background: #f8fafc; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem;">

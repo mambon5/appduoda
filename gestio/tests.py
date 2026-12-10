@@ -830,6 +830,53 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
             self.assertEqual(p.recaudador_id, self.user_prof.pk)
             self.assertTrue(p.alumnes.filter(pk=alumne2.pk).exists())
 
+        # Exportació PDF i TSV d'ingressos
+        resp_ing_pdf = self.client.get(reverse('ingressos_export', args=['pdf']))
+        self.assertEqual(resp_ing_pdf.status_code, 200)
+        self.assertTrue(resp_ing_pdf.content.startswith(b'%PDF-'))
+
+        resp_ing_tsv = self.client.get(reverse('ingressos_export', args=['tsv']))
+        self.assertEqual(resp_ing_tsv.status_code, 200)
+        self.assertIn(b'RESUM MENSUAL', resp_ing_tsv.content)
+        self.assertIn(b'TOTAL D\'INGRESSOS', resp_ing_tsv.content)
+
+    def test_classes_llista_filters_pagination_and_exports(self):
+        self.client.force_login(self.user_prof)
+        self.assertRedirects(self.client.get(reverse('classes_llista')), reverse('home'))
+
+        self.client.force_login(self.admin_user)
+        alumne2 = Alumne.objects.create(nom="Carla", cognoms="Vidal", curs="2BATX")
+        today = datetime.date.today()
+
+        for i in range(11):
+            c = Classe.objects.create(
+                data=today,
+                hora_inici=datetime.time(9 + (i % 8), 0),
+                durada_minuts=60,
+                professor=self.prof,
+                comentaris=f"Classe llista {i}",
+            )
+            c.alumnes.add(self.alumne if i < 6 else alumne2)
+
+        resp = self.client.get(reverse('classes_llista'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.context['classes_visibles']), 10)
+        self.assertTrue(resp.context['has_more_classes'])
+        self.assertContains(resp, '+10')
+
+        resp_filt = self.client.get(reverse('classes_llista') + f'?professor={self.prof.pk}&alumne={alumne2.pk}')
+        self.assertEqual(resp_filt.status_code, 200)
+        self.assertEqual(len(resp_filt.context['classes_visibles']), 5)
+
+        resp_cls_pdf = self.client.get(reverse('classes_export', args=['pdf']))
+        self.assertEqual(resp_cls_pdf.status_code, 200)
+        self.assertTrue(resp_cls_pdf.content.startswith(b'%PDF-'))
+
+        resp_cls_tsv = self.client.get(reverse('classes_export', args=['tsv']))
+        self.assertEqual(resp_cls_tsv.status_code, 200)
+        self.assertIn(b'RESUM MENSUAL', resp_cls_tsv.content)
+        self.assertIn(b'TOTAL DE CLASSES', resp_cls_tsv.content)
+
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
 class AdminClassesPanelTests(TestCase):

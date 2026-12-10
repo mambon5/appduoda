@@ -165,3 +165,89 @@ def generar_liquidacio_pdf(ctx):
     elements.append(Spacer(1, 6 * mm))
     doc.build(elements)
     return buf.getvalue()
+
+
+def generar_classes_pdf(resum_mensual, classes_list, filtre_label="Totes"):
+    """Genera el PDF amb el resum mensual i el detall total de classes."""
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('DuodaTitle', parent=styles['Heading1'], textColor=NAVY, fontSize=16, spaceAfter=4)
+    h2_style = ParagraphStyle('DuodaH2', parent=styles['Heading2'], textColor=NAVY, fontSize=11.5, spaceBefore=12, spaceAfter=6)
+    meta_style = ParagraphStyle('DuodaMeta', parent=styles['Normal'], textColor=colors.HexColor('#475569'), fontSize=9, spaceAfter=10)
+
+    elements = [
+        Paragraph("CE Duoda — Informe de Classes", title_style),
+        Paragraph(f"<b>Filtre:</b> {filtre_label} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Generat:</b> {datetime.now().strftime('%d/%m/%Y %H:%M')}", meta_style),
+        Paragraph("1. Resum Mensual", h2_style),
+    ]
+    resum_rows = [["Mes", "Classes", "Hores", "Total Meritat"]]
+    for r in resum_mensual:
+        resum_rows.append([r['label'], str(r['count']), f"{r['hores']:.2f} h", f"{r['meritat']:.2f} €"])
+    if len(resum_rows) == 1:
+        resum_rows.append(["Sense dades", "0", "0.00 h", "0.00 €"])
+    elements.append(_styled_table(resum_rows, col_widths=[65 * mm, 30 * mm, 40 * mm, 45 * mm], align_right_cols=(1, 2, 3)))
+
+    elements.append(Paragraph(f"2. Total de Classes ({len(classes_list)})", h2_style))
+    cls_rows = [["Data", "Hora", "Professor", "Alumnes", "Durada", "Meritat"]]
+    for c in classes_list:
+        alumnes_txt = ", ".join(f"{a.nom} {a.cognoms}" for a in c.alumnes.all())
+        cls_rows.append([
+            c.data.strftime('%d/%m/%Y'),
+            c.hora_inici.strftime('%H:%M'),
+            str(c.professor),
+            alumnes_txt or "-",
+            f"{c.durada_minuts} min",
+            f"{c.cost_professor:.2f} €",
+        ])
+    if len(cls_rows) == 1:
+        cls_rows.append(["-", "-", "Sense classes", "-", "-", "0.00 €"])
+    elements.append(_styled_table(cls_rows, col_widths=[22 * mm, 16 * mm, 38 * mm, 62 * mm, 20 * mm, 22 * mm], align_right_cols=(4, 5)))
+
+    doc.build(elements)
+    return buf.getvalue()
+
+
+def generar_ingressos_pdf(resum_mensual, ingressos_list, filtre_label="Tots"):
+    """Genera el PDF amb el resum mensual i el detall total d'ingressos."""
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('DuodaTitle', parent=styles['Heading1'], textColor=NAVY, fontSize=16, spaceAfter=4)
+    h2_style = ParagraphStyle('DuodaH2', parent=styles['Heading2'], textColor=NAVY, fontSize=11.5, spaceBefore=12, spaceAfter=6)
+    meta_style = ParagraphStyle('DuodaMeta', parent=styles['Normal'], textColor=colors.HexColor('#475569'), fontSize=9, spaceAfter=10)
+
+    elements = [
+        Paragraph("CE Duoda — Informe d'Ingressos", title_style),
+        Paragraph(f"<b>Filtre:</b> {filtre_label} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Generat:</b> {datetime.now().strftime('%d/%m/%Y %H:%M')}", meta_style),
+        Paragraph("1. Resum Mensual", h2_style),
+    ]
+    resum_rows = [["Mes", "Pagaments", "Hores", "Total Ingressat"]]
+    for r in resum_mensual:
+        resum_rows.append([r['label'], str(r['count']), f"{r['hores']:.2f} h", f"{r['import_total']:.2f} €"])
+    if len(resum_rows) == 1:
+        resum_rows.append(["Sense dades", "0", "0.00 h", "0.00 €"])
+    elements.append(_styled_table(resum_rows, col_widths=[65 * mm, 30 * mm, 40 * mm, 45 * mm], align_right_cols=(1, 2, 3)))
+
+    elements.append(Paragraph(f"2. Total d'Ingressos ({len(ingressos_list)})", h2_style))
+    ing_rows = [["Data", "Recaudador", "Alumne(s)", "Hores", "Mètode", "Import"]]
+    for p in ingressos_list:
+        alumnes_txt = ", ".join(f"{a.nom} {a.cognoms}" for a in p.alumnes.all())
+        rec = p.recaudador.username if p.recaudador else "-"
+        if p.recaudador and getattr(p.recaudador, 'professor_profile', None):
+            prof = p.recaudador.professor_profile
+            rec = f"{prof.nom} {prof.cognoms}"
+        ing_rows.append([
+            p.data.strftime('%d/%m/%Y'),
+            rec,
+            alumnes_txt or "-",
+            f"{p.hores_pagades:.2f} h",
+            p.metode_pagament,
+            f"{p.import_pagat:.2f} €",
+        ])
+    if len(ing_rows) == 1:
+        ing_rows.append(["-", "-", "Sense ingressos", "-", "-", "0.00 €"])
+    elements.append(_styled_table(ing_rows, col_widths=[22 * mm, 36 * mm, 58 * mm, 18 * mm, 24 * mm, 22 * mm], align_right_cols=(3, 5)))
+
+    doc.build(elements)
+    return buf.getvalue()

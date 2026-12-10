@@ -57,7 +57,7 @@
                         {{ p.primera_classe|date:"d/m/Y" }}
                     </td>
                     <td style="text-align: center;">
-                        <a href="{% url 'admin_classes' %}?professor={{ p.id }}" style="font-weight: 700; color: var(--primary); text-decoration: none;">
+                        <a href="{% url 'classes_llista' %}?professor={{ p.id }}" style="font-weight: 700; color: var(--primary); text-decoration: none;">
                             {{ p.classes.count }}
                         </a>
                     </td>
