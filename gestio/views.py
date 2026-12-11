@@ -865,7 +865,7 @@ def toggle_professor_admin_view(request, pk):
 
 def _parse_period_filter(request):
     today = date.today()
-    periode = request.GET.get('periode', 'any')
+    periode = request.GET.get('periode', 'mes')
     any_sel = request.GET.get('any') or str(today.year)
     mes = request.GET.get('mes') or today.strftime('%Y-%m')
     setmana = request.GET.get('setmana') or _week_key(today)
