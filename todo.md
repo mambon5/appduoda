@@ -22,3 +22,6 @@ Ha de poder:
 8. el mateix amb els menus que veu el superadmin, estan tots apilotonats a dalt si mira desde el mobil. S'hauria de separar els menus en submenus perque al mobil no es vegin tant apretats. Al ordinador es pot manteir igual que està ara
 
 
+16/12/2025
+
+1. que quan registris una classe, puguis triar quina assignatura has fet, i si no està a la llista doni la opcio de crear-la.
