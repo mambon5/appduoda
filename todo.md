@@ -25,3 +25,4 @@ Ha de poder:
 16/12/2025
 
 1. que quan registris una classe, puguis triar quina assignatura has fet, i si no està a la llista doni la opcio de crear-la.
+2. que pel calcul del preu es tingui en compte si es primaria eso o batxillerat. ara mateix els preus estan separats nomes per nombre dalumnes h, hauria de ser tambe segons si es primaria eso (en principi 12e/h i els trams per defecte). deixa el mateix preu per primaria/eso i batxillerat per defecte, pero permet que es pugui editar el professor i canviar el cobrament per nivell educatiu. Ja que estem estableix 4 nivells educatius. primaria, eso, batxillerat, universitat. EN principi tots han de ser els mateixos trams / alumne, pero han de ser modificables 

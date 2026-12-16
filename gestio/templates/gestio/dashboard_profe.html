@@ -24,6 +24,18 @@
             {{ form.alumnes }}
             {% if form.alumnes.errors %}<div style="color: #b91c1c; font-size: 0.85rem; margin-top: 0.25rem;">{{ form.alumnes.errors }}</div>{% endif %}
         </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_materia">Assignatura</label>
+                {{ form.materia }}
+                {% if form.materia.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.materia.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="id_nova_materia">O crea una nova assignatura</label>
+                {{ form.nova_materia }}
+                {% if form.nova_materia.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.nova_materia.errors }}</div>{% endif %}
+            </div>
+        </div>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 180px;">
                 <label for="id_data">Data<span class="req">*</span></label>
@@ -188,6 +200,11 @@
                         <small style="color: #64748b;">{{ classe.hora_inici|time:"H:i" }}</small>
                     </td>
                     <td style="padding: 0.75rem;">
+                        {% if classe.materia %}
+                        <span style="display: inline-block; background-color: #fef3c7; color: #92400e; padding: 0.15rem 0.5rem; border-radius: 0.25rem; font-size: 0.8rem; font-weight: 700; margin-right: 0.25rem;">
+                            {{ classe.materia.nom }}
+                        </span>
+                        {% endif %}
                         {% for a in classe.alumnes.all %}
                         <span style="display: inline-block; background-color: #e0e7ff; color: var(--primary); padding: 0.2rem 0.5rem; border-radius: 0.25rem; font-size: 0.85rem; font-weight: 600; margin: 0.15rem 0.2rem 0.15rem 0;">
                             {{ a.nom }} {{ a.cognoms }}

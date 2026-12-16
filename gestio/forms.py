@@ -87,13 +87,49 @@ class ClasseForm(forms.ModelForm):
         label="Hora d'inici",
         widget=forms.TimeInput(format='%H:%M', attrs={'type': 'time', 'class': 'form-control'})
     )
+    materia = forms.ModelChoiceField(
+        queryset=Materia.objects.all(),
+        required=False,
+        label="Assignatura",
+        empty_label="-- Selecciona assignatura --",
+        widget=forms.Select(attrs={'class': 'form-control'})
+    )
+    nova_materia = forms.CharField(
+        max_length=100,
+        required=False,
+        label="O crea una nova assignatura",
+        widget=forms.TextInput(attrs={'placeholder': "Escriu-la si no surt a la llista...", 'class': 'form-control'})
+    )
 
     class Meta:
         model = Classe
-        fields = ['alumnes', 'data', 'hora_inici', 'durada_minuts', 'comentaris']
+        fields = ['alumnes', 'materia', 'data', 'hora_inici', 'durada_minuts', 'comentaris']
         widgets = {
             'comentaris': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Observacions o temari de la classe...'}),
         }
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        nova = (self.cleaned_data.get('nova_materia') or '').strip()
+        if nova:
+            materia_obj, _ = Materia.objects.get_or_create(nom=nova)
+            instance.materia = materia_obj
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
+
+
+class ProfessorEditForm(forms.ModelForm):
+    class Meta:
+        model = Professor
+        fields = [
+            'nom', 'cognoms', 'email', 'telefon', 'adreca',
+            'preu_pri_1_alumne', 'preu_pri_2_alumnes', 'preu_pri_3_alumnes', 'preu_pri_4_alumnes', 'preu_pri_5_mes_alumnes',
+            'preu_eso_1_alumne', 'preu_eso_2_alumnes', 'preu_eso_3_alumnes', 'preu_eso_4_alumnes', 'preu_eso_5_mes_alumnes',
+            'preu_batx_1_alumne', 'preu_batx_2_alumnes', 'preu_batx_3_alumnes', 'preu_batx_4_alumnes', 'preu_batx_5_mes_alumnes',
+            'preu_uni_1_alumne', 'preu_uni_2_alumnes', 'preu_uni_3_alumnes', 'preu_uni_4_alumnes', 'preu_uni_5_mes_alumnes',
+        ]
 
 class AlumneRegistrationForm(forms.ModelForm):
     materies = forms.ModelMultipleChoiceField(

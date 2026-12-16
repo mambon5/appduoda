@@ -69,6 +69,17 @@ class Alumne(models.Model):
     def saldo(self):
         return self.saldo_hores
 
+    @property
+    def nivell_educatiu(self):
+        curs = (self.curs or '').upper()
+        if 'PRI' in curs:
+            return 'PRI'
+        if 'BATX' in curs:
+            return 'BATX'
+        if 'UNI' in curs:
+            return 'UNI'
+        return 'ESO'
+
 class Professor(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='professor_profile', null=True, blank=True)
     nom = models.CharField(max_length=100)
@@ -78,12 +89,41 @@ class Professor(models.Model):
     adreca = models.CharField(max_length=255, blank=True, null=True)
     materies = models.ManyToManyField(Materia, blank=True)
     
-    # Trams de preus per hora segons nº d'alumnes
+    # Trams de preus per hora segons nº d'alumnes (genèrics)
     preu_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00)
     preu_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00)
     preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00)
     preu_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00)
     preu_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00)
+
+    # Trams per nivell educatiu: Primària
+    preu_pri_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00, verbose_name="Primària 1 alumne (€/h)")
+    preu_pri_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00, verbose_name="Primària 2 alumnes (€/h)")
+    preu_pri_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="Primària 3 alumnes (€/h)")
+    preu_pri_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="Primària 4 alumnes (€/h)")
+    preu_pri_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="Primària 5+ alumnes (€/h)")
+
+    # Trams per nivell educatiu: ESO
+    preu_eso_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00, verbose_name="ESO 1 alumne (€/h)")
+    preu_eso_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00, verbose_name="ESO 2 alumnes (€/h)")
+    preu_eso_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="ESO 3 alumnes (€/h)")
+    preu_eso_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="ESO 4 alumnes (€/h)")
+    preu_eso_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="ESO 5+ alumnes (€/h)")
+
+    # Trams per nivell educatiu: Batxillerat
+    preu_batx_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00, verbose_name="Batxillerat 1 alumne (€/h)")
+    preu_batx_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00, verbose_name="Batxillerat 2 alumnes (€/h)")
+    preu_batx_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="Batxillerat 3 alumnes (€/h)")
+    preu_batx_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="Batxillerat 4 alumnes (€/h)")
+    preu_batx_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="Batxillerat 5+ alumnes (€/h)")
+
+    # Trams per nivell educatiu: Universitat
+    preu_uni_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00, verbose_name="Universitat 1 alumne (€/h)")
+    preu_uni_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00, verbose_name="Universitat 2 alumnes (€/h)")
+    preu_uni_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="Universitat 3 alumnes (€/h)")
+    preu_uni_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="Universitat 4 alumnes (€/h)")
+    preu_uni_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="Universitat 5+ alumnes (€/h)")
+
     es_admin = models.BooleanField(default=False, verbose_name="És administrador")
 
     class Meta:
@@ -98,14 +138,17 @@ class Professor(models.Model):
             self.user.is_staff = self.es_admin
             self.user.save(update_fields=['is_staff'])
 
-    def get_preu_hora(self, num_alumnes):
+    def get_preu_hora(self, num_alumnes, nivell=None):
+        if num_alumnes <= 0:
+            return Decimal('0.00')
+        prefix = f"preu_{nivell.lower()}_" if nivell in ('PRI', 'ESO', 'BATX', 'UNI') else "preu_"
         trams = {
-            1: self.preu_1_alumne,
-            2: self.preu_2_alumnes,
-            3: self.preu_3_alumnes,
-            4: self.preu_4_alumnes,
+            1: getattr(self, f"{prefix}1_alumne"),
+            2: getattr(self, f"{prefix}2_alumnes"),
+            3: getattr(self, f"{prefix}3_alumnes"),
+            4: getattr(self, f"{prefix}4_alumnes"),
         }
-        return trams.get(num_alumnes, self.preu_5_mes_alumnes) if num_alumnes > 0 else Decimal('0.00')
+        return trams.get(num_alumnes, getattr(self, f"{prefix}5_mes_alumnes"))
 
     def __str__(self):
         return f"{self.nom} {self.cognoms}"
@@ -116,6 +159,7 @@ class Classe(models.Model):
     durada_minuts = models.PositiveIntegerField(default=60)
     professor = models.ForeignKey(Professor, on_delete=models.CASCADE, related_name='classes')
     alumnes = models.ManyToManyField(Alumne, related_name='classes')
+    materia = models.ForeignKey(Materia, on_delete=models.SET_NULL, null=True, blank=True, related_name='classes', verbose_name="Assignatura")
     comentaris = models.TextField(blank=True, null=True)
 
     class Meta:
@@ -123,9 +167,19 @@ class Classe(models.Model):
         verbose_name_plural = "Classes"
 
     @property
+    def nivell_classe(self):
+        ordre = {'PRI': 1, 'ESO': 2, 'BATX': 3, 'UNI': 4}
+        alumnes = list(self.alumnes.all())
+        if not alumnes:
+            return None
+        return max((a.nivell_educatiu for a in alumnes), key=lambda n: ordre.get(n, 2))
+
+    @property
     def cost_professor(self):
         hores = self.durada_minuts / 60
-        return round(float(self.professor.get_preu_hora(self.alumnes.count())) * hores, 2)
+        alumnes = list(self.alumnes.all())
+        nivell = self.nivell_classe
+        return round(float(self.professor.get_preu_hora(len(alumnes), nivell=nivell)) * hores, 2)
 
     def __str__(self):
         return f"{self.data} - {self.professor} ({self.alumnes.count()} alumnes)"

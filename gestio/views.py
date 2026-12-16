@@ -843,6 +843,26 @@ def eliminar_despesa_negoci_view(request, pk):
 
 
 @login_required
+def editar_professor_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden editar professors.")
+        return redirect('home')
+
+    prof = get_object_or_404(Professor, pk=pk)
+    form = ProfessorEditForm(request.POST or None, instance=prof)
+    if request.method == 'POST' and form.is_valid():
+        _save_with_audit(form, request.user, prof)
+        messages.success(request, f"Tarifes i dades de Prof. {prof} actualitzades.")
+        return redirect('admin_profes')
+
+    return render(request, 'gestio/editar_registre.html', {
+        'form': form,
+        'titol': f"Editar Professor i Tarifes: {prof}",
+        'cancel_url': 'admin_profes',
+    })
+
+
+@login_required
 def toggle_professor_admin_view(request, pk):
     if not request.user.is_staff:
         messages.error(request, "Només els administradors poden canviar permisos.")

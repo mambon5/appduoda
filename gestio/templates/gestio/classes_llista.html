@@ -108,6 +108,11 @@
                     </td>
                     <td><strong>{{ c.professor }}</strong></td>
                     <td>
+                        {% if c.materia %}
+                        <span style="display: inline-block; background-color: #fef3c7; color: #92400e; padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-size: 0.8rem; font-weight: 700; margin-right: 0.2rem;">
+                            {{ c.materia.nom }}
+                        </span>
+                        {% endif %}
                         {% for a in c.alumnes.all %}
                         <span style="display: inline-block; background-color: #e0e7ff; color: var(--primary); padding: 0.15rem 0.45rem; border-radius: 0.25rem; font-size: 0.85rem; font-weight: 600; margin: 0.1rem 0.15rem 0.1rem 0;">
                             {{ a.nom }} {{ a.cognoms }}

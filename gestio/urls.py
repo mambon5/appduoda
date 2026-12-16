@@ -40,6 +40,7 @@ urlpatterns = [
     path('despeses/<int:pk>/editar/', views.editar_despesa_negoci_view, name='editar_despesa_negoci'),
     path('despeses/<int:pk>/eliminar/', views.eliminar_despesa_negoci_view, name='eliminar_despesa_negoci'),
     path('professors/<int:pk>/toggle-admin/', views.toggle_professor_admin_view, name='toggle_professor_admin'),
+    path('professors/<int:pk>/editar/', views.editar_professor_view, name='editar_professor'),
     path('profes/', views.admin_profes_view, name='admin_profes'),
     path('profes/<int:pk>/editar/', views.editar_profe_view, name='editar_profe'),
     path('liquidacio/', views.liquidacio_view, name='liquidacio'),

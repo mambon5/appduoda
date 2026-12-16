@@ -669,7 +669,7 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertNotContains(resp_no_fac, 'Lloguer local octubre')
 
         # Liquidació total: ingressos=500, salaris=15, despeses_negoci=230 -> despesa_total=245, marge=255, flux=255
-        resp_liq = self.client.get(reverse('liquidacio'))
+        resp_liq = self.client.get(reverse('liquidacio') + '?periode=tot')
         self.assertEqual(resp_liq.status_code, 200)
         self.assertContains(resp_liq, 'Marc Pla')
         self.assertEqual(resp_liq.context['total_despeses_negoci'], Decimal('230.00'))
@@ -876,6 +876,51 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertEqual(resp_cls_tsv.status_code, 200)
         self.assertIn(b'RESUM MENSUAL', resp_cls_tsv.content)
         self.assertIn(b'TOTAL DE CLASSES', resp_cls_tsv.content)
+
+    def test_classe_materia_creation_and_level_based_pricing(self):
+        self.client.force_login(self.user_prof)
+        today = datetime.date.today()
+
+        # 1. Crear classe amb nova assignatura que no existeix a la llista
+        resp_new_mat = self.client.post(reverse('dashboard_profe'), {
+            'alumnes': [self.alumne.pk],  # 3ESO -> ESO
+            'nova_materia': 'Robòtica Educativa',
+            'data': today.isoformat(),
+            'hora_inici': '18:00',
+            'durada_minuts': 60,
+        })
+        self.assertRedirects(resp_new_mat, reverse('dashboard_profe'))
+        mat_robotica = Materia.objects.get(nom='Robòtica Educativa')
+        classe_eso = Classe.objects.get(professor=self.prof, materia=mat_robotica)
+        # Per defecte ESO 1 alumne = 12.00 €/h
+        self.assertEqual(classe_eso.cost_professor, 12.0)
+
+        # 2. Admin modifica les tarifes per nivell del professor (Batxillerat 1 alumne = 18.00 €/h)
+        self.client.force_login(self.admin_user)
+        resp_edit_prof = self.client.post(reverse('editar_professor', args=[self.prof.pk]), {
+            'nom': self.prof.nom,
+            'cognoms': self.prof.cognoms,
+            'email': '',
+            'telefon': '',
+            'adreca': '',
+            'preu_pri_1_alumne': '12.00', 'preu_pri_2_alumnes': '16.00', 'preu_pri_3_alumnes': '20.00', 'preu_pri_4_alumnes': '22.00', 'preu_pri_5_mes_alumnes': '22.00',
+            'preu_eso_1_alumne': '12.00', 'preu_eso_2_alumnes': '16.00', 'preu_eso_3_alumnes': '20.00', 'preu_eso_4_alumnes': '22.00', 'preu_eso_5_mes_alumnes': '22.00',
+            'preu_batx_1_alumne': '18.00', 'preu_batx_2_alumnes': '22.00', 'preu_batx_3_alumnes': '26.00', 'preu_batx_4_alumnes': '30.00', 'preu_batx_5_mes_alumnes': '30.00',
+            'preu_uni_1_alumne': '20.00', 'preu_uni_2_alumnes': '24.00', 'preu_uni_3_alumnes': '28.00', 'preu_uni_4_alumnes': '32.00', 'preu_uni_5_mes_alumnes': '32.00',
+        })
+        self.assertRedirects(resp_edit_prof, reverse('admin_profes'))
+        self.prof.refresh_from_db()
+
+        alumne_batx = Alumne.objects.create(nom="Laia", cognoms="Pons", curs="1BATX")
+        classe_batx = Classe.objects.create(
+            data=today,
+            hora_inici=datetime.time(19, 0),
+            durada_minuts=60,
+            professor=self.prof,
+            materia=mat_robotica,
+        )
+        classe_batx.alumnes.add(alumne_batx)
+        self.assertEqual(classe_batx.cost_professor, 18.0)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
