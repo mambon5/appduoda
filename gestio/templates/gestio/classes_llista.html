@@ -11,8 +11,8 @@
             </p>
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <a href="{% url 'classes_export' 'pdf' %}?{% if professor_sel %}professor={{ professor_sel }}&{% endif %}{% if alumne_sel %}alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">PDF</a>
-            <a href="{% url 'classes_export' 'tsv' %}?{% if professor_sel %}professor={{ professor_sel }}&{% endif %}{% if alumne_sel %}alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">TSV</a>
+            <a href="{% url 'classes_export' 'pdf' %}?{% if professor_sel %}professor={{ professor_sel }}&{% endif %}{% if alumne_query %}{{ alumne_query }}{% endif %}" class="btn btn-secondary btn-sm">PDF</a>
+            <a href="{% url 'classes_export' 'tsv' %}?{% if professor_sel %}professor={{ professor_sel }}&{% endif %}{% if alumne_query %}{{ alumne_query }}{% endif %}" class="btn btn-secondary btn-sm">TSV</a>
         </div>
     </div>
 
@@ -30,18 +30,18 @@
                 {% endfor %}
             </select>
         </div>
-        <div style="flex: 1 1 220px;">
-            <label for="id_alumne" style="font-size: 0.8rem;">Alumne</label>
-            <select name="alumne" id="id_alumne" onchange="this.form.submit()">
-                <option value="">Tots els alumnes</option>
+        <div style="flex: 1 1 260px;">
+            <label for="id_alumne" style="font-size: 0.8rem;">Alumne(s)</label>
+            <select name="alumne" id="id_alumne" multiple class="select2" data-placeholder="Tots els alumnes">
                 {% for a in alumnes %}
-                <option value="{{ a.id }}" {% if alumne_sel == a.id|stringformat:"s" %}selected{% endif %}>
+                <option value="{{ a.id }}" {% if a.id|stringformat:"s" in alumne_sels %}selected{% endif %}>
                     {{ a.nom }} {{ a.cognoms }} ({{ a.get_curs_display }})
                 </option>
                 {% endfor %}
             </select>
         </div>
-        {% if professor_sel or alumne_sel %}
+        <button type="submit" class="btn btn-sm" style="height: 38px;">Filtrar</button>
+        {% if professor_sel or alumne_sels %}
         <a href="{% url 'classes_llista' %}?mes={{ mes_sel }}" class="btn btn-secondary btn-sm" style="height: 38px; display: inline-flex; align-items: center;">Netejar filtres</a>
         {% endif %}
     </form>
@@ -55,29 +55,31 @@
                     <th style="text-align: center;">Classes</th>
                     <th style="text-align: center;">Hores</th>
                     <th style="text-align: right;">Total Meritat</th>
+                    <th style="text-align: right;">Pagat alumne</th>
                 </tr>
             </thead>
             <tbody>
                 {% for r in resum_mensual %}
                 <tr {% if r.key == mes_sel %}style="background-color: #eff6ff;"{% endif %}>
                     <td>
-                        <a href="?mes={{ r.key }}&mesos_limit={{ mesos_limit }}{% if professor_sel %}&professor={{ professor_sel }}{% endif %}{% if alumne_sel %}&alumne={{ alumne_sel }}{% endif %}" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                        <a href="?mes={{ r.key }}&mesos_limit={{ mesos_limit }}{% if professor_sel %}&professor={{ professor_sel }}{% endif %}{% if alumne_query %}&{{ alumne_query }}{% endif %}" style="color: var(--primary); font-weight: 700; text-decoration: none;">
                             {{ r.label }}{% if r.key == mes_sel %} ●{% endif %}
                         </a>
                     </td>
                     <td style="text-align: center;">{{ r.count }}</td>
                     <td style="text-align: center;">{{ r.hores }} h</td>
                     <td style="text-align: right; font-weight: 700; color: var(--primary);">{{ r.meritat|floatformat:2 }} €</td>
+                    <td style="text-align: right; font-weight: 700; color: #166534;">{{ r.pagat_alumne|floatformat:2 }} €</td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense classes amb aquests filtres.</td></tr>
+                <tr><td colspan="5" style="text-align: center; color: #64748b;">Sense classes amb aquests filtres.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     {% if has_more_mesos %}
     <div style="margin-top: 0.75rem; text-align: center;">
-        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit|add:6 }}&classes_limit={{ classes_limit }}{% if professor_sel %}&professor={{ professor_sel }}{% endif %}{% if alumne_sel %}&alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">+6</a>
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit|add:6 }}&classes_limit={{ classes_limit }}{% if professor_sel %}&professor={{ professor_sel }}{% endif %}{% if alumne_query %}&{{ alumne_query }}{% endif %}" class="btn btn-secondary btn-sm">+6</a>
     </div>
     {% endif %}
 </div>
@@ -142,7 +144,7 @@
     </div>
     {% if has_more_classes %}
     <div style="margin-top: 1rem; text-align: center;">
-        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&classes_limit={{ classes_limit|add:10 }}{% if professor_sel %}&professor={{ professor_sel }}{% endif %}{% if alumne_sel %}&alumne={{ alumne_sel }}{% endif %}" class="btn btn-secondary btn-sm">+10</a>
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&classes_limit={{ classes_limit|add:10 }}{% if professor_sel %}&professor={{ professor_sel }}{% endif %}{% if alumne_query %}&{{ alumne_query }}{% endif %}" class="btn btn-secondary btn-sm">+10</a>
     </div>
     {% endif %}
 </div>

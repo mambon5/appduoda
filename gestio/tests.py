@@ -773,10 +773,10 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
             )
             c_old.alumnes.add(self.alumne)
 
-        # Per defecte: màxim 6 mesos i màxim 10 classes del mes actual
+        # Per defecte: màxim 4 mesos i màxim 10 classes del mes actual
         resp_default = self.client.get(reverse('dashboard_profe'))
         self.assertEqual(resp_default.status_code, 200)
-        self.assertEqual(len(resp_default.context['resum_mensual']), 6)
+        self.assertEqual(len(resp_default.context['resum_mensual']), 4)
         self.assertTrue(resp_default.context['has_more_mesos'])
         self.assertContains(resp_default, '+6')
         self.assertEqual(len(resp_default.context['classes_visibles']), 10)
@@ -784,8 +784,8 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertTrue(resp_default.context['has_more_classes'])
         self.assertContains(resp_default, '+10')
 
-        # +6 mesos i +10 classes
-        resp_more = self.client.get(reverse('dashboard_profe') + '?mesos_limit=12&classes_limit=20')
+        # +6 mesos (4+6=10) i +10 classes
+        resp_more = self.client.get(reverse('dashboard_profe') + '?mesos_limit=10&classes_limit=20')
         self.assertEqual(len(resp_more.context['resum_mensual']), 8)
         self.assertFalse(resp_more.context['has_more_mesos'])
         self.assertEqual(len(resp_more.context['classes_visibles']), 12)
@@ -867,6 +867,15 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         resp_filt = self.client.get(reverse('classes_llista') + f'?professor={self.prof.pk}&alumne={alumne2.pk}')
         self.assertEqual(resp_filt.status_code, 200)
         self.assertEqual(len(resp_filt.context['classes_visibles']), 5)
+
+        # Multi-selecció d'alumnes
+        resp_multi = self.client.get(reverse('classes_llista') + f'?alumne={self.alumne.pk}&alumne={alumne2.pk}&classes_limit=20')
+        self.assertEqual(resp_multi.status_code, 200)
+        self.assertEqual(len(resp_multi.context['classes_visibles']), 11)
+
+        # Llista alumnes enllaça a classes filtrades
+        resp_alumnes = self.client.get(reverse('llista_alumnes'))
+        self.assertContains(resp_alumnes, f'{reverse("classes_llista")}?alumne={alumne2.pk}')
 
         resp_cls_pdf = self.client.get(reverse('classes_export', args=['pdf']))
         self.assertEqual(resp_cls_pdf.status_code, 200)

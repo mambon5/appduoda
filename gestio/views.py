@@ -262,31 +262,41 @@ def dashboard_profe_view(request):
     else:
         form = ClasseForm()
 
-    classes = Classe.objects.filter(professor=professor).prefetch_related('alumnes').order_by('-data', '-hora_inici')
-    classes_list = list(classes)
-    pagaments_rebuts = list(PagamentProfessor.objects.filter(professor=professor).order_by('-data', '-id'))
-
-    total_hores = sum((Decimal(c.durada_minuts) / Decimal('60') for c in classes_list), Decimal('0.00')).quantize(Decimal('0.01'))
-    total_meritat = sum((Decimal(str(c.cost_professor)) for c in classes_list), Decimal('0.00'))
-    total_pagat = sum((p.import_pagat for p in pagaments_rebuts), Decimal('0.00'))
-
     mes_sel = request.GET.get('mes', '').strip()
     if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
         mes_sel = date.today().strftime('%Y-%m')
 
     try:
-        mesos_limit = max(6, int(request.GET.get('mesos_limit', 6)))
+        mesos_limit = max(4, int(request.GET.get('mesos_limit', 4)))
     except (TypeError, ValueError):
-        mesos_limit = 6
+        mesos_limit = 4
 
     try:
         classes_limit = max(10, int(request.GET.get('classes_limit', 10)))
     except (TypeError, ValueError):
         classes_limit = 10
 
-    resum_mensual_all = _group_professor_by_period(classes_list, pagaments_rebuts, _month_key, _month_label)
-    resum_mensual = resum_mensual_all[:mesos_limit]
-    has_more_mesos = len(resum_mensual_all) > mesos_limit
+    today = date.today()
+    y_cut, m_cut = today.year, today.month - (mesos_limit - 1)
+    while m_cut <= 0:
+        m_cut += 12
+        y_cut -= 1
+    cutoff_date = date(y_cut, m_cut, 1)
+
+    classes = Classe.objects.filter(professor=professor, data__gte=cutoff_date).prefetch_related('alumnes').select_related('materia').order_by('-data', '-hora_inici')
+    classes_list = list(classes)
+    pagaments_rebuts = list(PagamentProfessor.objects.filter(professor=professor, data__gte=cutoff_date).order_by('-data', '-id'))
+
+    has_more_mesos = (
+        Classe.objects.filter(professor=professor, data__lt=cutoff_date).exists()
+        or PagamentProfessor.objects.filter(professor=professor, data__lt=cutoff_date).exists()
+    )
+
+    total_hores = sum((Decimal(c.durada_minuts) / Decimal('60') for c in classes_list), Decimal('0.00')).quantize(Decimal('0.01'))
+    total_meritat = sum((Decimal(str(c.cost_professor)) for c in classes_list), Decimal('0.00'))
+    total_pagat = sum((p.import_pagat for p in pagaments_rebuts), Decimal('0.00'))
+
+    resum_mensual = _group_professor_by_period(classes_list, pagaments_rebuts, _month_key, _month_label)
 
     classes_mes = [c for c in classes_list if _month_key(c.data) == mes_sel]
     pagaments_mes = [pp for pp in pagaments_rebuts if _month_key(pp.data) == mes_sel]
@@ -485,12 +495,12 @@ def ingressos_export_view(request, fmt):
 
 def _get_filtered_classes(request):
     professor_id = request.GET.get('professor', '').strip()
-    alumne_id = request.GET.get('alumne', '').strip()
-    qs = Classe.objects.select_related('professor').prefetch_related('alumnes').order_by('-data', '-hora_inici')
+    alumne_ids = [aid.strip() for aid in request.GET.getlist('alumne') if aid.strip().isdigit()]
+    qs = Classe.objects.select_related('professor', 'materia').prefetch_related('alumnes').order_by('-data', '-hora_inici')
     if professor_id.isdigit():
         qs = qs.filter(professor_id=int(professor_id))
-    if alumne_id.isdigit():
-        qs = qs.filter(alumnes__id=int(alumne_id)).distinct()
+    if alumne_ids:
+        qs = qs.filter(alumnes__id__in=[int(aid) for aid in alumne_ids]).distinct()
     classes_list = list(qs)
 
     buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'meritat': Decimal('0.00')})
@@ -510,7 +520,7 @@ def _get_filtered_classes(request):
         }
         for key in sorted(buckets.keys(), reverse=True)
     ]
-    return classes_list, resum, professor_id, alumne_id
+    return classes_list, resum, professor_id, alumne_ids
 
 
 @login_required
@@ -533,13 +543,26 @@ def classes_llista_view(request):
     except (TypeError, ValueError):
         classes_limit = 10
 
-    classes_list, resum_mensual_all, professor_id, alumne_id = _get_filtered_classes(request)
+    classes_list, resum_mensual_all, professor_id, alumne_ids = _get_filtered_classes(request)
     resum_mensual = resum_mensual_all[:mesos_limit]
     has_more_mesos = len(resum_mensual_all) > mesos_limit
+
+    # Total pagat per alumne(s) per mes per al resum mensual
+    pag_qs = PagamentAlumne.objects.all()
+    if alumne_ids:
+        pag_qs = pag_qs.filter(alumnes__id__in=[int(aid) for aid in alumne_ids]).distinct()
+    pagat_per_mes = defaultdict(lambda: Decimal('0.00'))
+    for p in pag_qs:
+        pagat_per_mes[_month_key(p.data)] += p.import_pagat
+
+    for r in resum_mensual:
+        r['pagat_alumne'] = pagat_per_mes[r['key']]
 
     classes_mes = [c for c in classes_list if _month_key(c.data) == mes_sel]
     classes_visibles = classes_mes[:classes_limit]
     has_more_classes = len(classes_mes) > classes_limit
+
+    alumne_query = "&".join(f"alumne={aid}" for aid in alumne_ids)
 
     return render(request, 'gestio/classes_llista.html', {
         'resum_mensual': resum_mensual,
@@ -556,7 +579,8 @@ def classes_llista_view(request):
         'professors': Professor.objects.order_by('nom', 'cognoms'),
         'alumnes': Alumne.objects.filter(actiu=True).order_by('nom', 'cognoms'),
         'professor_sel': professor_id,
-        'alumne_sel': alumne_id,
+        'alumne_sels': alumne_ids,
+        'alumne_query': alumne_query,
     })
 
 

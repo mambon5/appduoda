@@ -37,7 +37,9 @@
                 {% for a in alumnes %}
                 <tr {% if not a.actiu %}style="opacity: 0.6;"{% endif %}>
                     <td>
-                        <strong>{{ a.nom }} {{ a.cognoms }}</strong>
+                        <a href="{% url 'classes_llista' %}?alumne={{ a.id }}" style="font-weight: 700; color: var(--primary); text-decoration: none;">
+                            {{ a.nom }} {{ a.cognoms }}
+                        </a>
                         {% if not a.actiu %}<small style="color: #b91c1c;"> (Inactiu)</small>{% endif %}
                         {% if a.nom_centre %}<br><small style="color: #64748b;">{{ a.nom_centre }}</small>{% endif %}
                     </td>
