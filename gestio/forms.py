@@ -1,7 +1,7 @@
 import datetime
 from django import forms
 from django.contrib.auth.models import User
-from .models import Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia
+from .models import Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia, NivellEducatiu
 
 class EmailVerificationForm(forms.Form):
     code = forms.CharField(max_length=6, label="Codi de verificació", widget=forms.TextInput(attrs={'class': 'form-control'}))
@@ -71,6 +71,12 @@ class ClasseForm(forms.ModelForm):
         (120, '2 hores (120 min)'),
         (150, '2h 30m (150 min)'),
         (180, '3 hores (180 min)'),
+        (210, '3 hores 30min (210 min)'),
+        (240, '4 hores (240 min)'),
+        (270, '4 hores 30min (270 min)'),
+        (300, '5 hores (300 min)'),
+        (330, '5 hores 30min (330 min)'),
+        (360, '6 hores (360 min)'),
     ]
     durada_minuts = forms.ChoiceField(
         choices=DURADA_CHOICES,
@@ -103,8 +109,9 @@ class ClasseForm(forms.ModelForm):
 
     class Meta:
         model = Classe
-        fields = ['alumnes', 'materia', 'data', 'hora_inici', 'durada_minuts', 'comentaris']
+        fields = ['alumnes', 'materia', 'data', 'hora_inici', 'durada_minuts', 'import_manual', 'comentaris']
         widgets = {
+            'import_manual': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': 'Automàtic si es deixa buit', 'class': 'form-control'}),
             'comentaris': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Observacions o temari de la classe...'}),
         }
 
@@ -125,11 +132,26 @@ class ProfessorEditForm(forms.ModelForm):
         model = Professor
         fields = [
             'nom', 'cognoms', 'email', 'telefon', 'adreca',
-            'preu_pri_1_alumne', 'preu_pri_2_alumnes', 'preu_pri_3_alumnes', 'preu_pri_4_alumnes', 'preu_pri_5_mes_alumnes',
-            'preu_eso_1_alumne', 'preu_eso_2_alumnes', 'preu_eso_3_alumnes', 'preu_eso_4_alumnes', 'preu_eso_5_mes_alumnes',
-            'preu_batx_1_alumne', 'preu_batx_2_alumnes', 'preu_batx_3_alumnes', 'preu_batx_4_alumnes', 'preu_batx_5_mes_alumnes',
-            'preu_uni_1_alumne', 'preu_uni_2_alumnes', 'preu_uni_3_alumnes', 'preu_uni_4_alumnes', 'preu_uni_5_mes_alumnes',
+            'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes',
         ]
+
+
+class NivellEducatiuForm(forms.ModelForm):
+    class Meta:
+        model = NivellEducatiu
+        fields = [
+            'nom', 'ordre',
+            'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes',
+        ]
+        widgets = {
+            'nom': forms.TextInput(attrs={'placeholder': "Ex: Cicle Superior / Adults", 'class': 'form-control'}),
+            'ordre': forms.NumberInput(attrs={'min': '1', 'class': 'form-control'}),
+            'preu_1_alumne': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+            'preu_2_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+            'preu_3_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+            'preu_4_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+            'preu_5_mes_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
+        }
 
 class AlumneRegistrationForm(forms.ModelForm):
     materies = forms.ModelMultipleChoiceField(
@@ -141,9 +163,10 @@ class AlumneRegistrationForm(forms.ModelForm):
 
     class Meta:
         model = Alumne
-        fields = ['nom', 'cognoms', 'curs', 'materies', 'telefon', 'nom_pare', 'telefon_pare', 'email_pare', 'adreca', 'nom_centre']
+        fields = ['nom', 'cognoms', 'curs', 'nivell_educatiu_fk', 'materies', 'telefon', 'nom_pare', 'telefon_pare', 'email_pare', 'adreca', 'nom_centre']
         widgets = {
             'curs': forms.Select(attrs={'class': 'form-control'}),
+            'nivell_educatiu_fk': forms.Select(attrs={'class': 'form-control'}),
         }
 
 class AlumneEditForm(AlumneRegistrationForm):

@@ -9,11 +9,11 @@ from django.core.mail import send_mail
 from django.db.models import Sum, Min, Value, DateField, QuerySet, Q
 from django.db.models.functions import Coalesce
 from .models import (
-    Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia,
+    NivellEducatiu, TarifaProfessor, Professor, Classe, Alumne, PagamentAlumne, PagamentProfessor, DespesaNegoci, Materia,
     RegistreCanvi, snapshot_object, registrar_canvi
 )
 from .forms import (
-    ProfessorRegistrationForm, ProfessorEditForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
+    ProfessorRegistrationForm, ProfessorEditForm, NivellEducatiuForm, ClasseForm, PagamentAlumneForm, PagamentProfessorForm,
     DespesaNegociForm, AlumneRegistrationForm, AlumneEditForm, EmailVerificationForm
 )
 from .pdf_utils import generar_liquidacio_pdf, generar_classes_pdf, generar_ingressos_pdf
@@ -252,6 +252,8 @@ def dashboard_profe_view(request):
 
     if request.method == 'POST':
         form = ClasseForm(request.POST)
+        if not request.user.is_staff:
+            form.fields.pop('import_manual', None)
         if form.is_valid():
             classe = form.save(commit=False)
             classe.professor = professor
@@ -261,6 +263,8 @@ def dashboard_profe_view(request):
             return redirect('dashboard_profe')
     else:
         form = ClasseForm()
+        if not request.user.is_staff:
+            form.fields.pop('import_manual', None)
 
     mes_sel = request.GET.get('mes', '').strip()
     if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
@@ -662,6 +666,8 @@ def editar_classe_view(request, pk):
         return redirect('dashboard_profe')
 
     form = ClasseForm(request.POST or None, instance=classe)
+    if not request.user.is_staff:
+        form.fields.pop('import_manual', None)
     if request.method == 'POST' and form.is_valid():
         _save_with_audit(form, request.user, classe)
         messages.success(request, "Classe actualitzada correctament.")
@@ -873,17 +879,105 @@ def editar_professor_view(request, pk):
         return redirect('home')
 
     prof = get_object_or_404(Professor, pk=pk)
+    nivells = list(NivellEducatiu.objects.all())
+    tarifes_map = {t.nivell_id: t for t in prof.tarifes.all()}
     form = ProfessorEditForm(request.POST or None, instance=prof)
+
     if request.method == 'POST' and form.is_valid():
         _save_with_audit(form, request.user, prof)
+        for nivell in nivells:
+            vals = {}
+            for camp in ('preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes'):
+                raw = request.POST.get(f"nivell_{nivell.id}_{camp}", '').strip()
+                if raw:
+                    try:
+                        vals[camp] = Decimal(raw.replace(',', '.'))
+                    except Exception:
+                        pass
+            if len(vals) == 5:
+                TarifaProfessor.objects.update_or_create(
+                    professor=prof,
+                    nivell=nivell,
+                    defaults=vals,
+                )
         messages.success(request, f"Tarifes i dades de Prof. {prof} actualitzades.")
         return redirect('admin_profes')
 
+    nivells_tarifes = []
+    for n in nivells:
+        t = tarifes_map.get(n.id)
+        nivells_tarifes.append({
+            'nivell': n,
+            'preu_1_alumne': t.preu_1_alumne if t else n.preu_1_alumne,
+            'preu_2_alumnes': t.preu_2_alumnes if t else n.preu_2_alumnes,
+            'preu_3_alumnes': t.preu_3_alumnes if t else n.preu_3_alumnes,
+            'preu_4_alumnes': t.preu_4_alumnes if t else n.preu_4_alumnes,
+            'preu_5_mes_alumnes': t.preu_5_mes_alumnes if t else n.preu_5_mes_alumnes,
+        })
+
+    return render(request, 'gestio/editar_professor.html', {
+        'form': form,
+        'professor': prof,
+        'nivells_tarifes': nivells_tarifes,
+    })
+
+
+@login_required
+def nivells_educatius_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Només els administradors poden gestionar els nivells educatius.")
+        return redirect('home')
+
+    if request.method == 'POST':
+        form = NivellEducatiuForm(request.POST)
+        if form.is_valid():
+            nivell = form.save()
+            messages.success(request, f"Nivell educatiu «{nivell.nom}» creat correctament.")
+            return redirect('nivells_educatius')
+    else:
+        form = NivellEducatiuForm()
+
+    return render(request, 'gestio/nivells_educatius.html', {
+        'form': form,
+        'nivells': NivellEducatiu.objects.all(),
+    })
+
+
+@login_required
+def editar_nivell_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+
+    nivell = get_object_or_404(NivellEducatiu, pk=pk)
+    form = NivellEducatiuForm(request.POST or None, instance=nivell)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, f"Nivell educatiu «{nivell.nom}» actualitzat.")
+        return redirect('nivells_educatius')
+
     return render(request, 'gestio/editar_registre.html', {
         'form': form,
-        'titol': f"Editar Professor i Tarifes: {prof}",
-        'cancel_url': 'admin_profes',
+        'titol': f"Editar Nivell Educatiu: {nivell.nom}",
+        'cancel_url': 'nivells_educatius',
     })
+
+
+@login_required
+def eliminar_nivell_view(request, pk):
+    if not request.user.is_staff:
+        messages.error(request, "No tens permís.")
+        return redirect('home')
+
+    nivell = get_object_or_404(NivellEducatiu, pk=pk)
+    if request.method == 'POST':
+        if nivell.es_basic:
+            messages.error(request, "Els 4 nivells educatius bàsics no es poden eliminar, només modificar.")
+        else:
+            nom = nivell.nom
+            nivell.delete()
+            messages.success(request, f"Nivell educatiu «{nom}» eliminat.")
+    return redirect('nivells_educatius')
 
 
 @login_required

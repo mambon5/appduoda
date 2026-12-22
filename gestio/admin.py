@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import (
-    Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
+    NivellEducatiu, TarifaProfessor, Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
     DespesaNegoci, RegistreCanvi, snapshot_object, registrar_canvi
 )
 
@@ -30,6 +30,23 @@ class AuditAdminMixin:
             registrar_canvi(obj, 'ELIMINAT', request.user, abans)
         super().delete_queryset(request, queryset)
 
+@admin.register(NivellEducatiu)
+class NivellEducatiuAdmin(admin.ModelAdmin):
+    list_display = ('nom', 'ordre', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
+    list_editable = ('ordre', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
+    search_fields = ('nom',)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.es_basic:
+            return False
+        return super().has_delete_permission(request, obj)
+
+
+class TarifaProfessorInline(admin.TabularInline):
+    model = TarifaProfessor
+    extra = 0
+
+
 @admin.register(Materia)
 class MateriaAdmin(admin.ModelAdmin):
     list_display = ('nom',)
@@ -53,6 +70,7 @@ class ProfessorAdmin(admin.ModelAdmin):
     list_editable = ('es_admin',)
     search_fields = ('nom', 'cognoms', 'email', 'user__username')
     filter_horizontal = ('materies',)
+    inlines = [TarifaProfessorInline]
     actions = ['fer_administradors', 'treure_administradors']
 
     @admin.action(description="Fer administradors els professors seleccionats")

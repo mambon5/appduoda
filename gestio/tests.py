@@ -9,7 +9,7 @@ import datetime
 import os
 import re
 from gestio.models import (
-    Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
+    NivellEducatiu, TarifaProfessor, Materia, Alumne, Professor, Classe, PagamentAlumne, PagamentProfessor,
     DespesaNegoci, RegistreCanvi
 )
 from gestio.forms import (
@@ -905,6 +905,7 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertEqual(classe_eso.cost_professor, 12.0)
 
         # 2. Admin modifica les tarifes per nivell del professor (Batxillerat 1 alumne = 18.00 €/h)
+        nivell_batx = NivellEducatiu.objects.get(nom='Batxillerat')
         self.client.force_login(self.admin_user)
         resp_edit_prof = self.client.post(reverse('editar_professor', args=[self.prof.pk]), {
             'nom': self.prof.nom,
@@ -912,10 +913,12 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
             'email': '',
             'telefon': '',
             'adreca': '',
-            'preu_pri_1_alumne': '12.00', 'preu_pri_2_alumnes': '16.00', 'preu_pri_3_alumnes': '20.00', 'preu_pri_4_alumnes': '22.00', 'preu_pri_5_mes_alumnes': '22.00',
-            'preu_eso_1_alumne': '12.00', 'preu_eso_2_alumnes': '16.00', 'preu_eso_3_alumnes': '20.00', 'preu_eso_4_alumnes': '22.00', 'preu_eso_5_mes_alumnes': '22.00',
-            'preu_batx_1_alumne': '18.00', 'preu_batx_2_alumnes': '22.00', 'preu_batx_3_alumnes': '26.00', 'preu_batx_4_alumnes': '30.00', 'preu_batx_5_mes_alumnes': '30.00',
-            'preu_uni_1_alumne': '20.00', 'preu_uni_2_alumnes': '24.00', 'preu_uni_3_alumnes': '28.00', 'preu_uni_4_alumnes': '32.00', 'preu_uni_5_mes_alumnes': '32.00',
+            'preu_1_alumne': '12.00', 'preu_2_alumnes': '16.00', 'preu_3_alumnes': '20.00', 'preu_4_alumnes': '22.00', 'preu_5_mes_alumnes': '22.00',
+            f'nivell_{nivell_batx.id}_preu_1_alumne': '18.00',
+            f'nivell_{nivell_batx.id}_preu_2_alumnes': '22.00',
+            f'nivell_{nivell_batx.id}_preu_3_alumnes': '26.00',
+            f'nivell_{nivell_batx.id}_preu_4_alumnes': '30.00',
+            f'nivell_{nivell_batx.id}_preu_5_mes_alumnes': '30.00',
         })
         self.assertRedirects(resp_edit_prof, reverse('admin_profes'))
         self.prof.refresh_from_db()
@@ -930,6 +933,58 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         )
         classe_batx.alumnes.add(alumne_batx)
         self.assertEqual(classe_batx.cost_professor, 18.0)
+
+        # 3. Admin pot crear un nou nivell educatiu personalitzat
+        resp_new_niv = self.client.post(reverse('nivells_educatius'), {
+            'nom': 'Cicle Superior',
+            'ordre': 5,
+            'preu_1_alumne': '14.00',
+            'preu_2_alumnes': '18.00',
+            'preu_3_alumnes': '22.00',
+            'preu_4_alumnes': '24.00',
+            'preu_5_mes_alumnes': '24.00',
+        })
+        self.assertRedirects(resp_new_niv, reverse('nivells_educatius'))
+        nivell_cs = NivellEducatiu.objects.get(nom='Cicle Superior')
+        alumne_cs = Alumne.objects.create(nom="Nil", cognoms="Puig", curs="UNI", nivell_educatiu_fk=nivell_cs)
+        classe_cs = Classe.objects.create(data=today, hora_inici=datetime.time(20, 0), durada_minuts=60, professor=self.prof)
+        classe_cs.alumnes.add(alumne_cs)
+        self.assertEqual(classe_cs.cost_professor, 14.0)
+
+        # 4. Els 4 nivells bàsics no es poden eliminar, però els personalitzats sí
+        self.client.post(reverse('eliminar_nivell', args=[nivell_batx.id]))
+        self.assertTrue(NivellEducatiu.objects.filter(pk=nivell_batx.id).exists())
+        self.client.post(reverse('eliminar_nivell', args=[nivell_cs.id]))
+        self.assertFalse(NivellEducatiu.objects.filter(pk=nivell_cs.id).exists())
+
+        # 5. Import manual: no visible ni aplicable per a profes normals, sí per a admins
+        self.client.force_login(self.user_prof)
+        resp_prof_get = self.client.get(reverse('dashboard_profe'))
+        self.assertNotContains(resp_prof_get, 'id_import_manual')
+        self.client.post(reverse('dashboard_profe'), {
+            'alumnes': [self.alumne.pk],
+            'data': today.isoformat(),
+            'hora_inici': '21:00',
+            'durada_minuts': 60,
+            'import_manual': '99.00',
+        })
+        classe_no_admin = Classe.objects.get(professor=self.prof, hora_inici=datetime.time(21, 0))
+        self.assertIsNone(classe_no_admin.import_manual)
+        self.assertEqual(classe_no_admin.cost_professor, 12.0)
+
+        Professor.objects.create(user=self.admin_user, nom="Admin", cognoms="Super", es_admin=True)
+        self.client.force_login(self.admin_user)
+        resp_admin_get = self.client.get(reverse('dashboard_profe'))
+        self.assertContains(resp_admin_get, 'id_import_manual')
+        self.client.post(reverse('dashboard_profe'), {
+            'alumnes': [self.alumne.pk],
+            'data': today.isoformat(),
+            'hora_inici': '22:00',
+            'durada_minuts': 60,
+            'import_manual': '27.50',
+        })
+        classe_manual = Classe.objects.get(professor=self.admin_user.professor_profile, hora_inici=datetime.time(22, 0))
+        self.assertEqual(classe_manual.cost_professor, 27.5)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])

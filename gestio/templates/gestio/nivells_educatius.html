@@ -1,0 +1,96 @@
+{% extends 'gestio/base.html' %}
+{% block title %}Nivells Educatius - Duoda Gestió{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 760px; margin: 0 auto 2rem auto;">
+    <h1 style="margin-bottom: 0.5rem;">Nivells Educatius i Tarifes per Defecte</h1>
+    <p style="color: #64748b; margin-top: 0; margin-bottom: 1.5rem;">
+        Crea, modifica o elimina nivells educatius i els seus trams de preus per defecte (€/h). Cada professor pot tenir tarifes personalitzades des de la fitxa de professors.
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.nom.id_for_label }}">Nom del nivell<span class="req">*</span></label>
+                {{ form.nom }}
+                {% if form.nom.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.nom.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.ordre.id_for_label }}">Ordre jeràrquic<span class="req">*</span></label>
+                {{ form.ordre }}
+                {% if form.ordre.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.ordre.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.preu_1_alumne.id_for_label }}">1 alumne (€/h)</label>
+                {{ form.preu_1_alumne }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.preu_2_alumnes.id_for_label }}">2 alumnes (€/h)</label>
+                {{ form.preu_2_alumnes }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.preu_3_alumnes.id_for_label }}">3 alumnes (€/h)</label>
+                {{ form.preu_3_alumnes }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.preu_4_alumnes.id_for_label }}">4 alumnes (€/h)</label>
+                {{ form.preu_4_alumnes }}
+            </div>
+            <div class="form-group">
+                <label for="{{ form.preu_5_mes_alumnes.id_for_label }}">5+ alumnes (€/h)</label>
+                {{ form.preu_5_mes_alumnes }}
+            </div>
+        </div>
+
+        <button type="submit" class="btn" style="width: 100%;">+ Crear Nivell Educatiu</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="margin-top: 0;">Nivells configurats</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ordre</th>
+                    <th>Nivell</th>
+                    <th style="text-align: right;">1 alum.</th>
+                    <th style="text-align: right;">2 alum.</th>
+                    <th style="text-align: right;">3 alum.</th>
+                    <th style="text-align: right;">4 alum.</th>
+                    <th style="text-align: right;">5+ alum.</th>
+                    <th style="text-align: right;">Accions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for n in nivells %}
+                <tr>
+                    <td>{{ n.ordre }}</td>
+                    <td><strong>{{ n.nom }}</strong></td>
+                    <td style="text-align: right;">{{ n.preu_1_alumne }} €</td>
+                    <td style="text-align: right;">{{ n.preu_2_alumnes }} €</td>
+                    <td style="text-align: right;">{{ n.preu_3_alumnes }} €</td>
+                    <td style="text-align: right;">{{ n.preu_4_alumnes }} €</td>
+                    <td style="text-align: right;">{{ n.preu_5_mes_alumnes }} €</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="{% url 'editar_nivell' n.id %}" class="btn btn-secondary btn-sm">Editar</a>
+                        {% if not n.es_basic %}
+                        <form method="post" action="{% url 'eliminar_nivell' n.id %}" style="display: inline;" onsubmit="return confirm('Segur que vols eliminar aquest nivell educatiu?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" style="text-align: center; color: #64748b;">No hi ha nivells educatius.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

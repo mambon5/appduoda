@@ -31,3 +31,7 @@ Thumbs.db
 old_classes/
 *.tsv
 taules_antigues.txt
+
+# Migracions de Django (no pujar al repositori)
+**/migrations/*.py
+!**/migrations/__init__.py

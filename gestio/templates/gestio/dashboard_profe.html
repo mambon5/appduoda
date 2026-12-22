@@ -53,6 +53,13 @@
                 {% if form.durada_minuts.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.durada_minuts.errors }}</div>{% endif %}
             </div>
         </div>
+        {% if user.is_staff %}
+        <div class="form-group">
+            <label for="id_import_manual">Import manual (€) <small style="font-weight: 400; color: #64748b;">(opcional — si es deixa buit es calcula automàticament)</small></label>
+            {{ form.import_manual }}
+            {% if form.import_manual.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_manual.errors }}</div>{% endif %}
+        </div>
+        {% endif %}
         <div class="form-group">
             <label for="id_comentaris">Comentaris o contingut tractat</label>
             {{ form.comentaris }}
