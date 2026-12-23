@@ -271,9 +271,9 @@ def dashboard_profe_view(request):
         mes_sel = date.today().strftime('%Y-%m')
 
     try:
-        mesos_limit = max(4, int(request.GET.get('mesos_limit', 4)))
+        mesos_limit = max(2, int(request.GET.get('mesos_limit', 2)))
     except (TypeError, ValueError):
-        mesos_limit = 4
+        mesos_limit = 2
 
     try:
         classes_limit = max(10, int(request.GET.get('classes_limit', 10)))

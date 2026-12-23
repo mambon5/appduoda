@@ -773,10 +773,10 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
             )
             c_old.alumnes.add(self.alumne)
 
-        # Per defecte: màxim 4 mesos i màxim 10 classes del mes actual
+        # Per defecte: màxim 2 mesos i màxim 10 classes del mes actual
         resp_default = self.client.get(reverse('dashboard_profe'))
         self.assertEqual(resp_default.status_code, 200)
-        self.assertEqual(len(resp_default.context['resum_mensual']), 4)
+        self.assertEqual(len(resp_default.context['resum_mensual']), 2)
         self.assertTrue(resp_default.context['has_more_mesos'])
         self.assertContains(resp_default, '+6')
         self.assertEqual(len(resp_default.context['classes_visibles']), 10)
@@ -784,8 +784,8 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertTrue(resp_default.context['has_more_classes'])
         self.assertContains(resp_default, '+10')
 
-        # +6 mesos (4+6=10) i +10 classes
-        resp_more = self.client.get(reverse('dashboard_profe') + '?mesos_limit=10&classes_limit=20')
+        # +6 mesos (2+6=8) i +10 classes
+        resp_more = self.client.get(reverse('dashboard_profe') + '?mesos_limit=8&classes_limit=20')
         self.assertEqual(len(resp_more.context['resum_mensual']), 8)
         self.assertFalse(resp_more.context['has_more_mesos'])
         self.assertEqual(len(resp_more.context['classes_visibles']), 12)
