@@ -350,11 +350,69 @@ def pagament_pares_view(request):
     else:
         form = PagamentAlumneForm(initial={'recaudador': request.user})
 
-    pagaments = PagamentAlumne.objects.prefetch_related('alumnes').select_related('recaudador').order_by('-data', '-id')
+    mes_sel = request.GET.get('mes', '').strip()
+    if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
+        mes_sel = date.today().strftime('%Y-%m')
+
+    try:
+        mesos_limit = max(2, int(request.GET.get('mesos_limit', 2)))
+    except (TypeError, ValueError):
+        mesos_limit = 2
+
+    today = date.today()
+    y_cut, m_cut = today.year, today.month - (mesos_limit - 1)
+    while m_cut <= 0:
+        m_cut += 12
+        y_cut -= 1
+    cutoff_date = date(y_cut, m_cut, 1)
+
+    recaudador_id = request.GET.get('recaudador', '').strip()
+    alumne_ids = [aid.strip() for aid in request.GET.getlist('alumne') if aid.strip().isdigit()]
+
+    qs = PagamentAlumne.objects.prefetch_related('alumnes').select_related(
+        'recaudador', 'recaudador__professor_profile'
+    ).order_by('-data', '-id')
+    if recaudador_id.isdigit():
+        qs = qs.filter(recaudador_id=int(recaudador_id))
+    if alumne_ids:
+        qs = qs.filter(alumnes__id__in=[int(aid) for aid in alumne_ids]).distinct()
+
+    has_more_mesos = qs.filter(data__lt=cutoff_date).exists()
+    pagaments_list = list(qs.filter(data__gte=cutoff_date))
+
+    buckets = defaultdict(lambda: {'count': 0, 'import_total': Decimal('0.00'), 'hores': Decimal('0.00')})
+    for p in pagaments_list:
+        b = buckets[_month_key(p.data)]
+        b['count'] += 1
+        b['import_total'] += p.import_pagat
+        b['hores'] += p.hores_pagades
+
+    resum_mensual = [
+        {
+            'key': key,
+            'label': _month_label(key),
+            'count': buckets[key]['count'],
+            'hores': buckets[key]['hores'],
+            'import_total': buckets[key]['import_total'],
+        }
+        for key in sorted(buckets.keys(), reverse=True)
+    ]
+
+    pagaments_mes = [p for p in pagaments_list if _month_key(p.data) == mes_sel]
 
     return render(request, 'gestio/pagament_pares.html', {
         'form': form,
-        'pagaments': pagaments[:25],
+        'pagaments': pagaments_mes,
+        'resum_mensual': resum_mensual,
+        'has_more_mesos': has_more_mesos,
+        'mesos_limit': mesos_limit,
+        'mes_sel': mes_sel,
+        'mes_sel_label': _month_label(mes_sel),
+        'recaudadors': User.objects.filter(is_active=True).select_related('professor_profile').order_by('username'),
+        'alumnes': Alumne.objects.filter(actiu=True).order_by('nom', 'cognoms'),
+        'recaudador_sel': recaudador_id,
+        'alumne_sels': alumne_ids,
+        'alumne_query': "&".join(f"alumne={aid}" for aid in alumne_ids),
     })
 
 
@@ -498,7 +556,7 @@ def ingressos_export_view(request, fmt):
     return redirect('ingressos')
 
 
-def _get_filtered_classes(request):
+def _get_filtered_classes(request, cutoff_date=None):
     professor_id = request.GET.get('professor', '').strip()
     alumne_ids = [aid.strip() for aid in request.GET.getlist('alumne') if aid.strip().isdigit()]
     qs = Classe.objects.select_related('professor', 'materia').prefetch_related('alumnes').order_by('-data', '-hora_inici')
@@ -506,6 +564,10 @@ def _get_filtered_classes(request):
         qs = qs.filter(professor_id=int(professor_id))
     if alumne_ids:
         qs = qs.filter(alumnes__id__in=[int(aid) for aid in alumne_ids]).distinct()
+
+    has_more_mesos = qs.filter(data__lt=cutoff_date).exists() if cutoff_date else False
+    if cutoff_date:
+        qs = qs.filter(data__gte=cutoff_date)
     classes_list = list(qs)
 
     buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'meritat': Decimal('0.00'), 'generat': Decimal('0.00')})
@@ -527,7 +589,7 @@ def _get_filtered_classes(request):
         }
         for key in sorted(buckets.keys(), reverse=True)
     ]
-    return classes_list, resum, professor_id, alumne_ids
+    return classes_list, resum, professor_id, alumne_ids, has_more_mesos
 
 
 @login_required
@@ -541,21 +603,26 @@ def classes_llista_view(request):
         mes_sel = date.today().strftime('%Y-%m')
 
     try:
-        mesos_limit = max(6, int(request.GET.get('mesos_limit', 6)))
+        mesos_limit = max(2, int(request.GET.get('mesos_limit', 2)))
     except (TypeError, ValueError):
-        mesos_limit = 6
+        mesos_limit = 2
 
     try:
         classes_limit = max(10, int(request.GET.get('classes_limit', 10)))
     except (TypeError, ValueError):
         classes_limit = 10
 
-    classes_list, resum_mensual_all, professor_id, alumne_ids = _get_filtered_classes(request)
-    resum_mensual = resum_mensual_all[:mesos_limit]
-    has_more_mesos = len(resum_mensual_all) > mesos_limit
+    today = date.today()
+    y_cut, m_cut = today.year, today.month - (mesos_limit - 1)
+    while m_cut <= 0:
+        m_cut += 12
+        y_cut -= 1
+    cutoff_date = date(y_cut, m_cut, 1)
 
-    # Total pagat per alumne(s) per mes per al resum mensual
-    pag_qs = PagamentAlumne.objects.all()
+    classes_list, resum_mensual, professor_id, alumne_ids, has_more_mesos = _get_filtered_classes(request, cutoff_date=cutoff_date)
+
+    # Total pagat per alumne(s) per mes per al resum mensual (només dins cutoff_date)
+    pag_qs = PagamentAlumne.objects.filter(data__gte=cutoff_date)
     if alumne_ids:
         pag_qs = pag_qs.filter(alumnes__id__in=[int(aid) for aid in alumne_ids]).distinct()
     pagat_per_mes = defaultdict(lambda: Decimal('0.00'))
@@ -597,7 +664,7 @@ def classes_export_view(request, fmt):
     if not request.user.is_staff:
         messages.error(request, "No tens permís.")
         return redirect('home')
-    classes_list, resum, _, _ = _get_filtered_classes(request)
+    classes_list, resum, _, _, _ = _get_filtered_classes(request)
     if fmt == 'pdf':
         pdf_bytes = generar_classes_pdf(resum, classes_list)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')

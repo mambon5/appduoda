@@ -186,9 +186,9 @@ class PagamentAlumneForm(forms.ModelForm):
     )
     recaudador = forms.ModelChoiceField(
         queryset=User.objects.filter(is_active=True).select_related('professor_profile').order_by('username'),
-        required=False,
+        required=True,
         label="Professor / Recaudador",
-        empty_label="-- Usuari actual --",
+        empty_label="-- Selecciona recaudador --",
         widget=forms.Select(attrs={'class': 'form-control'}),
     )
     data = forms.DateField(

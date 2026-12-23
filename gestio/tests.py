@@ -732,10 +732,10 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         for field in ('nom', 'cognoms', 'curs'):
             self.assertIn(field, alumne_empty.errors)
 
-        # PagamentAlumneForm: alumnes, data, tipus_pack, hores_pagades, import_pagat, metode_pagament obligatoris
+        # PagamentAlumneForm: alumnes, recaudador, data, tipus_pack, hores_pagades, import_pagat, metode_pagament obligatoris
         pag_alumne_empty = PagamentAlumneForm(data={})
         self.assertFalse(pag_alumne_empty.is_valid())
-        for field in ('alumnes', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament'):
+        for field in ('alumnes', 'recaudador', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament'):
             self.assertIn(field, pag_alumne_empty.errors)
 
         # PagamentProfessorForm: professor, data, import_pagat, metode_pagament obligatoris

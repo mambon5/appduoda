@@ -53,7 +53,7 @@
         </div>
 
         <div class="form-group">
-            <label for="{{ form.recaudador.id_for_label }}">Professor / Recaudador</label>
+            <label for="{{ form.recaudador.id_for_label }}">Professor / Recaudador<span class="req">*</span></label>
             {{ form.recaudador }}
             {% if form.recaudador.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.recaudador.errors }}</div>{% endif %}
         </div>
@@ -86,13 +86,81 @@
 </div>
 
 {% if not edit_mode %}
+<div class="card" style="margin-bottom: 2rem;">
+    <h3 style="margin-top: 0;">Resum de cobraments per mes</h3>
+    <form method="get" class="filter-form" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; background: #f8fafc; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border); margin-bottom: 1.25rem;">
+        <input type="hidden" name="mes" value="{{ mes_sel }}">
+        <input type="hidden" name="mesos_limit" value="{{ mesos_limit }}">
+        <div style="flex: 1 1 200px;">
+            <label for="id_filtre_rec" style="font-size: 0.8rem;">Recaudador</label>
+            <select name="recaudador" id="id_filtre_rec" onchange="this.form.submit()">
+                <option value="">Tots els recaudadors</option>
+                {% for u in recaudadors %}
+                <option value="{{ u.id }}" {% if recaudador_sel == u.id|stringformat:"s" %}selected{% endif %}>
+                    {% if u.professor_profile %}{{ u.professor_profile.nom }} {{ u.professor_profile.cognoms }} ({{ u.username }}){% else %}{{ u.username }}{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="flex: 1 1 240px;">
+            <label for="id_filtre_alumne" style="font-size: 0.8rem;">Alumne(s)</label>
+            <select name="alumne" id="id_filtre_alumne" multiple class="select2" data-placeholder="Tots els alumnes">
+                {% for a in alumnes %}
+                <option value="{{ a.id }}" {% if a.id|stringformat:"s" in alumne_sels %}selected{% endif %}>
+                    {{ a.nom }} {{ a.cognoms }} ({{ a.get_curs_display }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-sm" style="height: 38px;">Filtrar</button>
+        {% if recaudador_sel or alumne_sels %}
+        <a href="{% url 'pagament_pares' %}?mes={{ mes_sel }}" class="btn btn-secondary btn-sm" style="height: 38px; display: inline-flex; align-items: center;">Netejar</a>
+        {% endif %}
+    </form>
+
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Mes</th>
+                    <th style="text-align: center;">Pagaments</th>
+                    <th style="text-align: center;">Hores</th>
+                    <th style="text-align: right;">Total Cobrat</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in resum_mensual %}
+                <tr {% if r.key == mes_sel %}style="background-color: #eff6ff;"{% endif %}>
+                    <td>
+                        <a href="?mes={{ r.key }}&mesos_limit={{ mesos_limit }}{% if recaudador_sel %}&recaudador={{ recaudador_sel }}{% endif %}{% if alumne_query %}&{{ alumne_query }}{% endif %}" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                            {{ r.label }}{% if r.key == mes_sel %} ●{% endif %}
+                        </a>
+                    </td>
+                    <td style="text-align: center;">{{ r.count }}</td>
+                    <td style="text-align: center;">{{ r.hores }} h</td>
+                    <td style="text-align: right; font-weight: 700; color: #166534;">{{ r.import_total|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense cobraments amb aquests filtres.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if has_more_mesos %}
+    <div style="margin-top: 0.75rem; text-align: center;">
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit|add:4 }}{% if recaudador_sel %}&recaudador={{ recaudador_sel }}{% endif %}{% if alumne_query %}&{{ alumne_query }}{% endif %}" class="btn btn-secondary btn-sm">+4 mesos</a>
+    </div>
+    {% endif %}
+</div>
+
 <div class="card">
-    <h3 style="margin-top: 0;">Últims pagaments registrats</h3>
+    <h3 style="margin-top: 0;">Cobraments de {{ mes_sel_label }}</h3>
     <div style="overflow-x: auto;">
         <table>
             <thead>
                 <tr>
                     <th>Data</th>
+                    <th>Recaudador</th>
                     <th>Alumne(s)</th>
                     <th>Hores</th>
                     <th>Import</th>
@@ -104,6 +172,13 @@
                 {% for p in pagaments %}
                 <tr>
                     <td style="white-space: nowrap;">{{ p.data|date:"d/m/Y" }}</td>
+                    <td>
+                        {% if p.recaudador %}
+                            {% if p.recaudador.professor_profile %}{{ p.recaudador.professor_profile.nom }} {{ p.recaudador.professor_profile.cognoms }}{% else %}{{ p.recaudador.username }}{% endif %}
+                        {% else %}
+                            <span style="color: #94a3b8;">-</span>
+                        {% endif %}
+                    </td>
                     <td>
                         {% for a in p.alumnes.all %}{{ a.nom }} {{ a.cognoms }}{% if not forloop.last %}, {% endif %}{% endfor %}
                         {% if p.concepte %}<br><small style="color: #64748b;">{{ p.concepte }}</small>{% endif %}
@@ -121,7 +196,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" style="text-align: center; color: #64748b;">No hi ha pagaments registrats encara.</td>
+                    <td colspan="7" style="text-align: center; color: #64748b;">No hi ha pagaments registrats en aquest mes.</td>
                 </tr>
                 {% endfor %}
             </tbody>
