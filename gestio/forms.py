@@ -111,7 +111,7 @@ class ClasseForm(forms.ModelForm):
         model = Classe
         fields = ['alumnes', 'materia', 'data', 'hora_inici', 'durada_minuts', 'import_manual', 'comentaris']
         widgets = {
-            'import_manual': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': 'Automàtic si es deixa buit', 'class': 'form-control'}),
+            'import_manual': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': 'Preu alumne automàtic si es deixa buit', 'class': 'form-control'}),
             'comentaris': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Observacions o temari de la classe...'}),
         }
 
@@ -140,12 +140,13 @@ class NivellEducatiuForm(forms.ModelForm):
     class Meta:
         model = NivellEducatiu
         fields = [
-            'nom', 'ordre',
+            'nom', 'ordre', 'preu_alumne_hora',
             'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes',
         ]
         widgets = {
             'nom': forms.TextInput(attrs={'placeholder': "Ex: Cicle Superior / Adults", 'class': 'form-control'}),
             'ordre': forms.NumberInput(attrs={'min': '1', 'class': 'form-control'}),
+            'preu_alumne_hora': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
             'preu_1_alumne': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
             'preu_2_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
             'preu_3_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
@@ -183,6 +184,13 @@ class PagamentAlumneForm(forms.ModelForm):
         label="Alumne(s)",
         widget=forms.SelectMultiple(attrs={'class': 'select2', 'data-placeholder': 'Tria un o diversos alumnes (ex: germans)'})
     )
+    recaudador = forms.ModelChoiceField(
+        queryset=User.objects.filter(is_active=True).select_related('professor_profile').order_by('username'),
+        required=False,
+        label="Professor / Recaudador",
+        empty_label="-- Usuari actual --",
+        widget=forms.Select(attrs={'class': 'form-control'}),
+    )
     data = forms.DateField(
         initial=datetime.date.today,
         label="Data del pagament",
@@ -191,7 +199,7 @@ class PagamentAlumneForm(forms.ModelForm):
 
     class Meta:
         model = PagamentAlumne
-        fields = ['alumnes', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament', 'concepte']
+        fields = ['alumnes', 'recaudador', 'data', 'tipus_pack', 'hores_pagades', 'import_pagat', 'metode_pagament', 'concepte']
         widgets = {
             'tipus_pack': forms.Select(attrs={'id': 'id_tipus_pack', 'class': 'form-control'}),
             'hores_pagades': forms.NumberInput(attrs={'id': 'id_hores_pagades', 'step': '0.5', 'min': '0.5', 'class': 'form-control'}),

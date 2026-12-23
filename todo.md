@@ -26,3 +26,20 @@ Ha de poder:
 
 1. que quan registris una classe, puguis triar quina assignatura has fet, i si no està a la llista doni la opcio de crear-la.
 2. que pel calcul del preu es tingui en compte si es primaria eso o batxillerat. ara mateix els preus estan separats nomes per nombre dalumnes h, hauria de ser tambe segons si es primaria eso (en principi 12e/h i els trams per defecte). deixa el mateix preu per primaria/eso i batxillerat per defecte, pero permet que es pugui editar el professor i canviar el cobrament per nivell educatiu. Ja que estem estableix 4 nivells educatius. primaria, eso, batxillerat, universitat. EN principi tots han de ser els mateixos trams / alumne, pero han de ser modificables 
+
+23.12.2026
+
+1. val aquests diners han de ser els que es paguen per cada h de classe, els meritats son els definits com a salari de cada professor. A
+
+A cada nivell educatiu es pot especificar el que meritat cada professor per hora i quantitat d'alumnes. 
+
+per altra banda a cada nivell educatiu hi ha el que paga cada alumne per hora. 
+Aquests valors s'han e poder editar.
+
+l editar un professor, un admin ha de poder editar a cada professor el que cobrara per h i quantitat d'alumnes de cada nivell educatiu. aixi es calcularien els diners meritats.
+
+Al registrar una classe nomes es pot modificar els diners que ha de pagar un alumne per aquelles hores de classe, els meritats son personals de cada profe. Es a dir, per fer els calculs de cada mes, quan es clica un alumne o conjunt dalumnes i es vol saber quants diners deuen, es mostrara els dienrs que "deuen" de les classes. Si es clica un professor, es mostrara els dienrs que "ha meritat" en un mes en concret per exemple, i als admins tambe els hi sortira els diners que "ha generat el profe" o que els alumnes deuen per les seves classes. I en una 3a columna com surt ara, els diners que ja han pagat. 
+
+S'enten¿ la idea es controlar per separat, i poder modificar, els diners meritats per un profe, per hora, per quantitat d'alumnes, i per nivell educatiu, i poder mostrarho per alumne, per mes i per classe. I tambe d'un alumne saber quants diners ha de pagar (que no ha de ser el mateix necessariament que els diners meritats) quants ha pagat i quants corresponen al professor.
+
+2. que es pugui posar el profe que ha recaudat el pagament de cada alumne

@@ -32,8 +32,8 @@ class AuditAdminMixin:
 
 @admin.register(NivellEducatiu)
 class NivellEducatiuAdmin(admin.ModelAdmin):
-    list_display = ('nom', 'ordre', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
-    list_editable = ('ordre', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
+    list_display = ('nom', 'ordre', 'preu_alumne_hora', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
+    list_editable = ('ordre', 'preu_alumne_hora', 'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes')
     search_fields = ('nom',)
 
     def has_delete_permission(self, request, obj=None):

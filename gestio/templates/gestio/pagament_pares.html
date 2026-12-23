@@ -53,6 +53,12 @@
         </div>
 
         <div class="form-group">
+            <label for="{{ form.recaudador.id_for_label }}">Professor / Recaudador</label>
+            {{ form.recaudador }}
+            {% if form.recaudador.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.recaudador.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
             <label for="{{ form.data.id_for_label }}">Data del pagament<span class="req">*</span></label>
             {{ form.data }}
             {% if form.data.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.data.errors }}</div>{% endif %}

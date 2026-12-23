@@ -340,14 +340,15 @@ def pagament_pares_view(request):
         form = PagamentAlumneForm(request.POST)
         if form.is_valid():
             pagament = form.save(commit=False)
-            pagament.recaudador = request.user
+            if not pagament.recaudador:
+                pagament.recaudador = request.user
             pagament.save()
             form.save_m2m()
             alumnes_noms = ", ".join([a.nom for a in pagament.alumnes.all()])
             messages.success(request, f"Gràcies! Pagament de {pagament.import_pagat}€ ({pagament.hores_pagades}h) registrat correctament per a: {alumnes_noms}.")
             return redirect('pagament_pares')
     else:
-        form = PagamentAlumneForm()
+        form = PagamentAlumneForm(initial={'recaudador': request.user})
 
     pagaments = PagamentAlumne.objects.prefetch_related('alumnes').select_related('recaudador').order_by('-data', '-id')
 
@@ -507,12 +508,13 @@ def _get_filtered_classes(request):
         qs = qs.filter(alumnes__id__in=[int(aid) for aid in alumne_ids]).distinct()
     classes_list = list(qs)
 
-    buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'meritat': Decimal('0.00')})
+    buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'meritat': Decimal('0.00'), 'generat': Decimal('0.00')})
     for c in classes_list:
         b = buckets[_month_key(c.data)]
         b['count'] += 1
         b['hores'] += Decimal(c.durada_minuts) / Decimal('60')
         b['meritat'] += Decimal(str(c.cost_professor))
+        b['generat'] += Decimal(str(c.import_alumnes))
 
     resum = [
         {
@@ -521,6 +523,7 @@ def _get_filtered_classes(request):
             'count': buckets[key]['count'],
             'hores': buckets[key]['hores'].quantize(Decimal('0.01')),
             'meritat': buckets[key]['meritat'],
+            'generat': buckets[key]['generat'],
         }
         for key in sorted(buckets.keys(), reverse=True)
     ]
@@ -578,6 +581,7 @@ def classes_llista_view(request):
         'total_classes_mes': len(classes_mes),
         'total_hores_mes': sum((Decimal(c.durada_minuts) / Decimal('60') for c in classes_mes), Decimal('0.00')).quantize(Decimal('0.01')),
         'total_meritat_mes': sum((Decimal(str(c.cost_professor)) for c in classes_mes), Decimal('0.00')),
+        'total_generat_mes': sum((Decimal(str(c.import_alumnes)) for c in classes_mes), Decimal('0.00')),
         'classes_limit': classes_limit,
         'has_more_classes': has_more_classes,
         'professors': Professor.objects.order_by('nom', 'cognoms'),

@@ -10,6 +10,7 @@ class NivellEducatiu(models.Model):
     preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="3 alumnes (€/h)")
     preu_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="4 alumnes (€/h)")
     preu_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="5+ alumnes (€/h)")
+    preu_alumne_hora = models.DecimalField(max_digits=5, decimal_places=2, default=15.00, verbose_name="Preu alumne (€/h)")
 
     class Meta:
         verbose_name = "Nivell Educatiu"
@@ -191,6 +192,7 @@ class TarifaProfessor(models.Model):
     preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="3 alumnes (€/h)")
     preu_4_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="4 alumnes (€/h)")
     preu_5_mes_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=22.00, verbose_name="5+ alumnes (€/h)")
+    preu_alumne_hora = models.DecimalField(max_digits=5, decimal_places=2, default=15.00, verbose_name="Preu alumne (€/h)")
 
     class Meta:
         verbose_name = "Tarifa de Professor"
@@ -235,12 +237,30 @@ class Classe(models.Model):
 
     @property
     def cost_professor(self):
-        if self.import_manual is not None:
-            return round(float(self.import_manual), 2)
+        """Salari meritat pel professor segons tarifes pròpies per nivell i nº d'alumnes."""
         hores = self.durada_minuts / 60
         alumnes = list(self.alumnes.all())
         nivell = self.nivell_classe
         return round(float(self.professor.get_preu_hora(len(alumnes), nivell=nivell)) * hores, 2)
+
+    @property
+    def import_alumnes(self):
+        """Import que han de pagar els alumnes per aquesta classe (manual si s'indica, sinó segons nivell/alumne)."""
+        if self.import_manual is not None:
+            return round(float(self.import_manual), 2)
+        hores = Decimal(self.durada_minuts) / Decimal('60')
+        nivell_default = self.nivell_classe
+        default_hora = nivell_default.preu_alumne_hora if nivell_default else Decimal('15.00')
+        total = Decimal('0.00')
+        for a in self.alumnes.all():
+            if a.preu_per_hora is not None:
+                preu_h = a.preu_per_hora
+            elif a.nivell_educatiu:
+                preu_h = a.nivell_educatiu.preu_alumne_hora
+            else:
+                preu_h = default_hora
+            total += preu_h * hores
+        return round(float(total), 2)
 
     def __str__(self):
         return f"{self.data} - {self.professor} ({self.alumnes.count()} alumnes)"

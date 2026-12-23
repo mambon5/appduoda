@@ -840,6 +840,21 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertIn(b'RESUM MENSUAL', resp_ing_tsv.content)
         self.assertIn(b'TOTAL D\'INGRESSOS', resp_ing_tsv.content)
 
+        # Registrar pagament escollint un altre professor com a recaudador
+        resp_pag = self.client.post(reverse('pagament_pares'), {
+            'alumnes': [self.alumne.pk],
+            'recaudador': self.user_prof.pk,
+            'data': today.isoformat(),
+            'tipus_pack': '4',
+            'hores_pagades': '4.00',
+            'import_pagat': '65.00',
+            'metode_pagament': 'Efectiu',
+            'concepte': 'Cobrat per Marc',
+        })
+        self.assertRedirects(resp_pag, reverse('pagament_pares'))
+        pag_marc = PagamentAlumne.objects.get(concepte='Cobrat per Marc')
+        self.assertEqual(pag_marc.recaudador, self.user_prof)
+
     def test_classes_llista_filters_pagination_and_exports(self):
         self.client.force_login(self.user_prof)
         self.assertRedirects(self.client.get(reverse('classes_llista')), reverse('home'))
@@ -938,6 +953,7 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         resp_new_niv = self.client.post(reverse('nivells_educatius'), {
             'nom': 'Cicle Superior',
             'ordre': 5,
+            'preu_alumne_hora': '18.00',
             'preu_1_alumne': '14.00',
             'preu_2_alumnes': '18.00',
             'preu_3_alumnes': '22.00',
@@ -984,7 +1000,8 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
             'import_manual': '27.50',
         })
         classe_manual = Classe.objects.get(professor=self.admin_user.professor_profile, hora_inici=datetime.time(22, 0))
-        self.assertEqual(classe_manual.cost_professor, 27.5)
+        self.assertEqual(classe_manual.import_alumnes, 27.5)
+        self.assertEqual(classe_manual.cost_professor, 12.0)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])
