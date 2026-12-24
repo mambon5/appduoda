@@ -59,6 +59,11 @@
             {{ form.import_manual }}
             {% if form.import_manual.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.import_manual.errors }}</div>{% endif %}
         </div>
+        <div class="form-group" id="wrap_meritat_manual" style="display: none;">
+            <label for="id_meritat_manual">Diners meritats pel professor (€) <small style="font-weight: 400; color: #64748b;">(calculat per defecte, editable)</small></label>
+            {{ form.meritat_manual }}
+            {% if form.meritat_manual.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.meritat_manual.errors }}</div>{% endif %}
+        </div>
         {% endif %}
         <div class="form-group">
             <label for="id_comentaris">Comentaris o contingut tractat</label>
@@ -253,4 +258,67 @@
     </div>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if user.is_staff %}
+<script>
+    (function() {
+        const importInput = document.getElementById('id_import_manual');
+        const meritatWrap = document.getElementById('wrap_meritat_manual');
+        const meritatInput = document.getElementById('id_meritat_manual');
+        const alumnesSelect = document.getElementById('id_alumnes');
+        const duradaSelect = document.getElementById('id_durada_minuts');
+        if (!importInput || !meritatWrap || !meritatInput) return;
+
+        const alumneNivell = JSON.parse('{{ alumne_nivell_json|escapejs }}');
+        const tarifes = JSON.parse('{{ tarifes_json|escapejs }}');
+        let userEditedMeritat = false;
+
+        function calcDefaultMeritat() {
+            const selected = Array.from(alumnesSelect ? alumnesSelect.selectedOptions : []).map(o => o.value);
+            const n = selected.length;
+            if (n === 0) return '';
+            let bestNivell = 'default';
+            let bestOrdre = -1;
+            selected.forEach(function(aid) {
+                const nid = alumneNivell[aid];
+                if (nid && tarifes[String(nid)] && tarifes[String(nid)].ordre > bestOrdre) {
+                    bestOrdre = tarifes[String(nid)].ordre;
+                    bestNivell = String(nid);
+                }
+            });
+            const t = tarifes[bestNivell] || tarifes['default'];
+            const key = n >= 5 ? '5' : String(n);
+            const preuHora = t[key] || 0;
+            const durada = parseFloat(duradaSelect ? duradaSelect.value : '60') || 60;
+            return (preuHora * (durada / 60)).toFixed(2);
+        }
+
+        function syncMeritatVisibility() {
+            const hasImport = importInput.value.trim() !== '';
+            meritatWrap.style.display = hasImport ? 'block' : 'none';
+            if (hasImport && !userEditedMeritat) {
+                meritatInput.value = calcDefaultMeritat();
+            } else if (!hasImport) {
+                userEditedMeritat = false;
+                meritatInput.value = '';
+            }
+        }
+
+        meritatInput.addEventListener('input', function() {
+            userEditedMeritat = meritatInput.value.trim() !== '';
+        });
+        importInput.addEventListener('input', syncMeritatVisibility);
+        if (duradaSelect) duradaSelect.addEventListener('change', syncMeritatVisibility);
+        if (alumnesSelect) {
+            alumnesSelect.addEventListener('change', syncMeritatVisibility);
+            if (window.jQuery) {
+                window.jQuery(alumnesSelect).on('change', syncMeritatVisibility);
+            }
+        }
+        syncMeritatVisibility();
+    })();
+</script>
+{% endif %}
 {% endblock %}

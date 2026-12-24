@@ -928,7 +928,6 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
             'email': '',
             'telefon': '',
             'adreca': '',
-            'preu_1_alumne': '12.00', 'preu_2_alumnes': '16.00', 'preu_3_alumnes': '20.00', 'preu_4_alumnes': '22.00', 'preu_5_mes_alumnes': '22.00',
             f'nivell_{nivell_batx.id}_preu_1_alumne': '18.00',
             f'nivell_{nivell_batx.id}_preu_2_alumnes': '22.00',
             f'nivell_{nivell_batx.id}_preu_3_alumnes': '26.00',
@@ -973,35 +972,41 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.client.post(reverse('eliminar_nivell', args=[nivell_cs.id]))
         self.assertFalse(NivellEducatiu.objects.filter(pk=nivell_cs.id).exists())
 
-        # 5. Import manual: no visible ni aplicable per a profes normals, sí per a admins
+        # 5. Import manual i meritat manual: no visibles ni aplicables per a profes normals, sí per a admins
         self.client.force_login(self.user_prof)
         resp_prof_get = self.client.get(reverse('dashboard_profe'))
         self.assertNotContains(resp_prof_get, 'id_import_manual')
+        self.assertNotContains(resp_prof_get, 'id_meritat_manual')
         self.client.post(reverse('dashboard_profe'), {
             'alumnes': [self.alumne.pk],
             'data': today.isoformat(),
             'hora_inici': '21:00',
             'durada_minuts': 60,
             'import_manual': '99.00',
+            'meritat_manual': '88.00',
         })
         classe_no_admin = Classe.objects.get(professor=self.prof, hora_inici=datetime.time(21, 0))
         self.assertIsNone(classe_no_admin.import_manual)
+        self.assertIsNone(classe_no_admin.meritat_manual)
         self.assertEqual(classe_no_admin.cost_professor, 12.0)
 
         Professor.objects.create(user=self.admin_user, nom="Admin", cognoms="Super", es_admin=True)
         self.client.force_login(self.admin_user)
         resp_admin_get = self.client.get(reverse('dashboard_profe'))
         self.assertContains(resp_admin_get, 'id_import_manual')
+        self.assertContains(resp_admin_get, 'id_meritat_manual')
+        self.assertContains(resp_admin_get, 'wrap_meritat_manual')
         self.client.post(reverse('dashboard_profe'), {
             'alumnes': [self.alumne.pk],
             'data': today.isoformat(),
             'hora_inici': '22:00',
             'durada_minuts': 60,
             'import_manual': '27.50',
+            'meritat_manual': '19.00',
         })
         classe_manual = Classe.objects.get(professor=self.admin_user.professor_profile, hora_inici=datetime.time(22, 0))
         self.assertEqual(classe_manual.import_alumnes, 27.5)
-        self.assertEqual(classe_manual.cost_professor, 12.0)
+        self.assertEqual(classe_manual.cost_professor, 19.0)
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'localhost', '127.0.0.1'])

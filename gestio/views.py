@@ -254,6 +254,7 @@ def dashboard_profe_view(request):
         form = ClasseForm(request.POST)
         if not request.user.is_staff:
             form.fields.pop('import_manual', None)
+            form.fields.pop('meritat_manual', None)
         if form.is_valid():
             classe = form.save(commit=False)
             classe.professor = professor
@@ -265,6 +266,7 @@ def dashboard_profe_view(request):
         form = ClasseForm()
         if not request.user.is_staff:
             form.fields.pop('import_manual', None)
+            form.fields.pop('meritat_manual', None)
 
     mes_sel = request.GET.get('mes', '').strip()
     if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
@@ -308,9 +310,34 @@ def dashboard_profe_view(request):
     classes_visibles = classes_mes[:classes_limit]
     has_more_classes = len(classes_mes) > classes_limit
 
+    alumne_nivell_json = json.dumps({
+        str(a.id): (a.nivell_educatiu.id if a.nivell_educatiu else None)
+        for a in Alumne.objects.filter(actiu=True).select_related('nivell_educatiu_fk')
+    })
+    tarifes_json = {}
+    for n in NivellEducatiu.objects.all():
+        tarifes_json[str(n.id)] = {
+            'ordre': n.ordre,
+            '1': float(professor.get_preu_hora(1, nivell=n)),
+            '2': float(professor.get_preu_hora(2, nivell=n)),
+            '3': float(professor.get_preu_hora(3, nivell=n)),
+            '4': float(professor.get_preu_hora(4, nivell=n)),
+            '5': float(professor.get_preu_hora(5, nivell=n)),
+        }
+    tarifes_json['default'] = {
+        'ordre': 0,
+        '1': float(professor.preu_1_alumne),
+        '2': float(professor.preu_2_alumnes),
+        '3': float(professor.preu_3_alumnes),
+        '4': float(professor.preu_4_alumnes),
+        '5': float(professor.preu_5_mes_alumnes),
+    }
+
     return render(request, 'gestio/dashboard_profe.html', {
         'form': form,
         'professor': professor,
+        'alumne_nivell_json': alumne_nivell_json,
+        'tarifes_json': json.dumps(tarifes_json),
         'classes': classes,
         'total_classes_count': len(classes_list),
         'classes_visibles': classes_visibles,
@@ -739,6 +766,7 @@ def editar_classe_view(request, pk):
     form = ClasseForm(request.POST or None, instance=classe)
     if not request.user.is_staff:
         form.fields.pop('import_manual', None)
+        form.fields.pop('meritat_manual', None)
     if request.method == 'POST' and form.is_valid():
         _save_with_audit(form, request.user, classe)
         messages.success(request, "Classe actualitzada correctament.")

@@ -109,9 +109,10 @@ class ClasseForm(forms.ModelForm):
 
     class Meta:
         model = Classe
-        fields = ['alumnes', 'materia', 'data', 'hora_inici', 'durada_minuts', 'import_manual', 'comentaris']
+        fields = ['alumnes', 'materia', 'data', 'hora_inici', 'durada_minuts', 'import_manual', 'meritat_manual', 'comentaris']
         widgets = {
             'import_manual': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': 'Preu alumne automàtic si es deixa buit', 'class': 'form-control'}),
+            'meritat_manual': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': 'Calculat per defecte (editable)', 'class': 'form-control'}),
             'comentaris': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Observacions o temari de la classe...'}),
         }
 
@@ -130,10 +131,7 @@ class ClasseForm(forms.ModelForm):
 class ProfessorEditForm(forms.ModelForm):
     class Meta:
         model = Professor
-        fields = [
-            'nom', 'cognoms', 'email', 'telefon', 'adreca',
-            'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes',
-        ]
+        fields = ['nom', 'cognoms', 'email', 'telefon', 'adreca']
 
 
 class NivellEducatiuForm(forms.ModelForm):

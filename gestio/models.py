@@ -222,6 +222,7 @@ class Classe(models.Model):
     alumnes = models.ManyToManyField(Alumne, related_name='classes')
     materia = models.ForeignKey(Materia, on_delete=models.SET_NULL, null=True, blank=True, related_name='classes', verbose_name="Assignatura")
     import_manual = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="Import manual (€)")
+    meritat_manual = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="Diners meritats profe (€)")
     comentaris = models.TextField(blank=True, null=True)
 
     class Meta:
@@ -237,7 +238,9 @@ class Classe(models.Model):
 
     @property
     def cost_professor(self):
-        """Salari meritat pel professor segons tarifes pròpies per nivell i nº d'alumnes."""
+        """Salari meritat pel professor (manual si s'indica, sinó segons tarifes pròpies per nivell i nº d'alumnes)."""
+        if self.meritat_manual is not None:
+            return round(float(self.meritat_manual), 2)
         hores = self.durada_minuts / 60
         alumnes = list(self.alumnes.all())
         nivell = self.nivell_classe
