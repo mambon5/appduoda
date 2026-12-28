@@ -948,10 +948,11 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         classe_batx.alumnes.add(alumne_batx)
         self.assertEqual(classe_batx.cost_professor, 18.0)
 
-        # 3. Admin pot crear un nou nivell educatiu personalitzat
+        # 3. Admin pot crear un nou nivell educatiu personalitzat amb subnivells i assignar-lo a un alumne
         resp_new_niv = self.client.post(reverse('nivells_educatius'), {
             'nom': 'Cicle Superior',
             'ordre': 5,
+            'num_subnivells': 2,
             'preu_alumne_hora': '18.00',
             'preu_1_alumne': '14.00',
             'preu_2_alumnes': '18.00',
@@ -961,10 +962,19 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         })
         self.assertRedirects(resp_new_niv, reverse('nivells_educatius'))
         nivell_cs = NivellEducatiu.objects.get(nom='Cicle Superior')
-        alumne_cs = Alumne.objects.create(nom="Nil", cognoms="Puig", curs="UNI", nivell_educatiu_fk=nivell_cs)
+        form_alumne = AlumneRegistrationForm(data={
+            'nom': 'Nil',
+            'cognoms': 'Puig',
+            'curs': f'N{nivell_cs.id}_2',
+        })
+        self.assertTrue(form_alumne.is_valid(), form_alumne.errors)
+        alumne_cs = form_alumne.save()
+        self.assertEqual(alumne_cs.nivell_educatiu_fk, nivell_cs)
+        self.assertEqual(alumne_cs.get_curs_display(), '2n Cicle Superior')
         classe_cs = Classe.objects.create(data=today, hora_inici=datetime.time(20, 0), durada_minuts=60, professor=self.prof)
         classe_cs.alumnes.add(alumne_cs)
         self.assertEqual(classe_cs.cost_professor, 14.0)
+        self.assertEqual(classe_cs.import_alumnes, 18.0)
 
         # 4. Els 4 nivells bàsics no es poden eliminar, però els personalitzats sí
         self.client.post(reverse('eliminar_nivell', args=[nivell_batx.id]))

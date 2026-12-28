@@ -22,6 +22,11 @@
                 {% if form.ordre.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.ordre.errors }}</div>{% endif %}
             </div>
             <div class="form-group">
+                <label for="{{ form.num_subnivells.id_for_label }}">Nº cursos/subnivells<span class="req">*</span></label>
+                {{ form.num_subnivells }}
+                {% if form.num_subnivells.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.num_subnivells.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
                 <label for="{{ form.preu_alumne_hora.id_for_label }}">Preu alumne (€/h)<span class="req">*</span></label>
                 {{ form.preu_alumne_hora }}
                 {% if form.preu_alumne_hora.errors %}<div style="color: #b91c1c; font-size: 0.85rem;">{{ form.preu_alumne_hora.errors }}</div>{% endif %}
@@ -63,6 +68,7 @@
                 <tr>
                     <th>Ordre</th>
                     <th>Nivell</th>
+                    <th style="text-align: center;">Cursos</th>
                     <th style="text-align: right;">Alumne €/h</th>
                     <th style="text-align: right;">1 alum.</th>
                     <th style="text-align: right;">2 alum.</th>
@@ -77,6 +83,7 @@
                 <tr>
                     <td>{{ n.ordre }}</td>
                     <td><strong>{{ n.nom }}</strong></td>
+                    <td style="text-align: center;">{{ n.num_subnivells }}</td>
                     <td style="text-align: right; font-weight: 700; color: #166534;">{{ n.preu_alumne_hora }} €</td>
                     <td style="text-align: right;">{{ n.preu_1_alumne }} €</td>
                     <td style="text-align: right;">{{ n.preu_2_alumnes }} €</td>

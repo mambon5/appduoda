@@ -138,12 +138,13 @@ class NivellEducatiuForm(forms.ModelForm):
     class Meta:
         model = NivellEducatiu
         fields = [
-            'nom', 'ordre', 'preu_alumne_hora',
+            'nom', 'ordre', 'num_subnivells', 'preu_alumne_hora',
             'preu_1_alumne', 'preu_2_alumnes', 'preu_3_alumnes', 'preu_4_alumnes', 'preu_5_mes_alumnes',
         ]
         widgets = {
             'nom': forms.TextInput(attrs={'placeholder': "Ex: Cicle Superior / Adults", 'class': 'form-control'}),
             'ordre': forms.NumberInput(attrs={'min': '1', 'class': 'form-control'}),
+            'num_subnivells': forms.NumberInput(attrs={'min': '1', 'max': '12', 'class': 'form-control'}),
             'preu_alumne_hora': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
             'preu_1_alumne': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
             'preu_2_alumnes': forms.NumberInput(attrs={'step': '0.01', 'class': 'form-control'}),
@@ -153,6 +154,11 @@ class NivellEducatiuForm(forms.ModelForm):
         }
 
 class AlumneRegistrationForm(forms.ModelForm):
+    curs = forms.ChoiceField(
+        label="Curs Escolar",
+        choices=[],
+        widget=forms.Select(attrs={'class': 'form-control'}),
+    )
     materies = forms.ModelMultipleChoiceField(
         queryset=Materia.objects.all(),
         required=False,
@@ -162,17 +168,40 @@ class AlumneRegistrationForm(forms.ModelForm):
 
     class Meta:
         model = Alumne
-        fields = ['nom', 'cognoms', 'curs', 'nivell_educatiu_fk', 'materies', 'telefon', 'nom_pare', 'telefon_pare', 'email_pare', 'adreca', 'nom_centre']
-        widgets = {
-            'curs': forms.Select(attrs={'class': 'form-control'}),
-            'nivell_educatiu_fk': forms.Select(attrs={'class': 'form-control'}),
-        }
+        fields = ['nom', 'cognoms', 'curs', 'materies', 'telefon', 'nom_pare', 'telefon_pare', 'email_pare', 'adreca', 'nom_centre']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = []
+        for niv in NivellEducatiu.objects.all():
+            choices.extend(niv.get_subnivells_choices())
+        if not choices:
+            choices = list(Alumne.CURSOS)
+        else:
+            existing_codes = {c[0] for c in choices}
+            if self.instance and self.instance.pk and self.instance.curs and self.instance.curs not in existing_codes:
+                choices.append((self.instance.curs, self.instance.get_curs_display()))
+        self.fields['curs'].choices = choices
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        curs_val = self.cleaned_data.get('curs', '')
+        if curs_val.startswith('N') and '_' in curs_val:
+            try:
+                nid = int(curs_val[1:].split('_', 1)[0])
+                instance.nivell_educatiu_fk = NivellEducatiu.objects.filter(pk=nid).first()
+            except (ValueError, TypeError):
+                pass
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
+
 
 class AlumneEditForm(AlumneRegistrationForm):
     class Meta(AlumneRegistrationForm.Meta):
         fields = AlumneRegistrationForm.Meta.fields + ['preu_per_hora', 'actiu']
         widgets = {
-            'curs': forms.Select(attrs={'class': 'form-control'}),
             'actiu': forms.CheckboxInput(attrs={'style': 'width: auto; margin-right: 0.5rem;'}),
         }
 

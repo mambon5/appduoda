@@ -5,6 +5,7 @@ from decimal import Decimal
 class NivellEducatiu(models.Model):
     nom = models.CharField(max_length=100, unique=True)
     ordre = models.PositiveIntegerField(default=1, help_text="Ordre jeràrquic per classes amb alumnes de diferents nivells")
+    num_subnivells = models.PositiveIntegerField(default=1, verbose_name="Nº de cursos/subnivells")
     preu_1_alumne = models.DecimalField(max_digits=5, decimal_places=2, default=12.00, verbose_name="1 alumne (€/h)")
     preu_2_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=16.00, verbose_name="2 alumnes (€/h)")
     preu_3_alumnes = models.DecimalField(max_digits=5, decimal_places=2, default=20.00, verbose_name="3 alumnes (€/h)")
@@ -34,6 +35,17 @@ class NivellEducatiu(models.Model):
     def es_basic(self):
         return self.nom in self.NIVELLS_BASICS
 
+    def get_subnivell_label(self, idx):
+        if self.num_subnivells <= 1:
+            return self.nom
+        ordinals = {1: '1r', 2: '2n', 3: '3r', 4: '4t', 5: '5è', 6: '6è'}
+        ord_txt = ordinals.get(idx, f"{idx}è")
+        return f"{ord_txt} {self.nom}"
+
+    def get_subnivells_choices(self):
+        total = max(1, self.num_subnivells)
+        return [(f"N{self.id}_{i}", self.get_subnivell_label(i)) for i in range(1, total + 1)]
+
     def __str__(self):
         return self.nom
 
@@ -51,6 +63,17 @@ class Materia(models.Model):
     @property
     def es_basic(self):
         return self.nom in self.NIVELLS_BASICS
+
+    def get_subnivell_label(self, idx):
+        if self.num_subnivells <= 1:
+            return self.nom
+        ordinals = {1: '1r', 2: '2n', 3: '3r', 4: '4t', 5: '5è', 6: '6è'}
+        ord_txt = ordinals.get(idx, f"{idx}è")
+        return f"{ord_txt} {self.nom}"
+
+    def get_subnivells_choices(self):
+        total = max(1, self.num_subnivells)
+        return [(f"N{self.id}_{i}", self.get_subnivell_label(i)) for i in range(1, total + 1)]
 
     def __str__(self):
         return self.nom
@@ -83,7 +106,7 @@ class Alumne(models.Model):
     email_pare = models.EmailField(blank=True, null=True, verbose_name="Email pare/mare")
     adreca = models.CharField(max_length=255, blank=True, null=True)
     nom_centre = models.CharField(max_length=100, blank=True, null=True, verbose_name="Escola/Centre")
-    curs = models.CharField(max_length=20, choices=CURSOS, default='ESO')
+    curs = models.CharField(max_length=20, default='ESO')
     nivell_educatiu_fk = models.ForeignKey(
         NivellEducatiu,
         on_delete=models.SET_NULL,
@@ -99,6 +122,18 @@ class Alumne(models.Model):
     class Meta:
         verbose_name = "Alumne"
         verbose_name_plural = "Alumnes"
+
+    def get_curs_display(self):
+        val = self.curs or ''
+        if val.startswith('N') and '_' in val:
+            try:
+                nid, idx = val[1:].split('_', 1)
+                niv = NivellEducatiu.objects.filter(pk=int(nid)).first()
+                if niv:
+                    return niv.get_subnivell_label(int(idx))
+            except (ValueError, TypeError):
+                pass
+        return dict(self.CURSOS).get(val, val)
 
     def __str__(self):
         return f"{self.nom} {self.cognoms} ({self.get_curs_display()})"
