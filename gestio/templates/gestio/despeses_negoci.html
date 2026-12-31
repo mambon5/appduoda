@@ -85,15 +85,79 @@
     </form>
 </div>
 
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h3 style="margin-top: 0;">Resum mensual de despeses</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Mes</th>
+                    <th style="text-align: center;">Despeses</th>
+                    <th style="text-align: right;">Total Despesa</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in resum_mensual %}
+                <tr {% if r.key == mes_sel %}style="background-color: #eff6ff;"{% endif %}>
+                    <td>
+                        <a href="?mes={{ r.key }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit }}{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                            {{ r.label }}{% if r.key == mes_sel %} ●{% endif %}
+                        </a>
+                    </td>
+                    <td style="text-align: center;">{{ r.count }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #b91c1c;">-{{ r.import_total|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" style="text-align: center; color: #64748b;">Sense despeses amb aquests filtres.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if has_more_mesos %}
+    <div style="margin-top: 0.75rem; text-align: center;">
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit|add:4 }}&despeses_limit={{ despeses_limit }}{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-secondary btn-sm">+4</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h3 style="margin-top: 0;">Desglossament setmanal ({{ mes_sel_label }})</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Setmana</th>
+                    <th style="text-align: center;">Despeses</th>
+                    <th style="text-align: right;">Total Despesa</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in resum_setmanal_mes %}
+                <tr>
+                    <td><strong>{{ w.label }}</strong></td>
+                    <td style="text-align: center;">{{ w.count }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #b91c1c;">-{{ w.import_total|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" style="text-align: center; color: #64748b;">Sense despeses aquest mes.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
-        <h3 style="margin: 0;">Últimes despeses registrades</h3>
+        <div>
+            <h3 style="margin: 0;">Despeses de {{ mes_sel_label }}</h3>
+            <span style="font-size: 0.85rem; color: #64748b;">Mostrant {{ despeses|length }} de {{ total_despeses_mes }} · Total: <strong style="color: #b91c1c;">-{{ total_import_mes|floatformat:2 }} €</strong></span>
+        </div>
         <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-            <a href="{% url 'despeses_negoci' %}" class="btn btn-sm {% if periodicitat_filtre or factura_filtre %}btn-secondary{% endif %}">Totes</a>
-            <a href="?periodicitat=RECURRENT{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-sm {% if periodicitat_filtre != 'RECURRENT' %}btn-secondary{% endif %}">Recurrents</a>
-            <a href="?periodicitat=PUNTUAL{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-sm {% if periodicitat_filtre != 'PUNTUAL' %}btn-secondary{% endif %}">Puntuals</a>
-            <a href="?factura=si{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}" class="btn btn-sm {% if factura_filtre != 'si' %}btn-secondary{% endif %}">Amb factura</a>
-            <a href="?factura=no{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}" class="btn btn-sm {% if factura_filtre != 'no' %}btn-secondary{% endif %}">Sense factura</a>
+            <a href="{% url 'despeses_negoci' %}?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit }}" class="btn btn-sm {% if periodicitat_filtre or factura_filtre %}btn-secondary{% endif %}">Totes</a>
+            <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit }}&periodicitat=RECURRENT{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-sm {% if periodicitat_filtre != 'RECURRENT' %}btn-secondary{% endif %}">Recurrents</a>
+            <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit }}&periodicitat=PUNTUAL{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-sm {% if periodicitat_filtre != 'PUNTUAL' %}btn-secondary{% endif %}">Puntuals</a>
+            <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit }}&factura=si{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}" class="btn btn-sm {% if factura_filtre != 'si' %}btn-secondary{% endif %}">Amb factura</a>
+            <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit }}&factura=no{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}" class="btn btn-sm {% if factura_filtre != 'no' %}btn-secondary{% endif %}">Sense factura</a>
         </div>
     </div>
     <div style="overflow-x: auto;">
@@ -152,5 +216,10 @@
             </tbody>
         </table>
     </div>
+    {% if has_more_despeses %}
+    <div style="margin-top: 0.75rem; text-align: center;">
+        <a href="?mes={{ mes_sel }}&mesos_limit={{ mesos_limit }}&despeses_limit={{ despeses_limit|add:10 }}{% if periodicitat_filtre %}&periodicitat={{ periodicitat_filtre }}{% endif %}{% if factura_filtre %}&factura={{ factura_filtre }}{% endif %}" class="btn btn-secondary btn-sm">+10</a>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

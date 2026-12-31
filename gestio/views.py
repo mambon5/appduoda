@@ -357,6 +357,26 @@ def dashboard_profe_view(request):
         'resum_setmanal': resum_setmanal_mes,
     })
 
+def _group_items_by_period(items, key_fn, label_fn, has_hores=False):
+    buckets = defaultdict(lambda: {'count': 0, 'import_total': Decimal('0.00'), 'hores': Decimal('0.00')})
+    for item in items:
+        b = buckets[key_fn(item.data)]
+        b['count'] += 1
+        b['import_total'] += item.import_pagat
+        if has_hores:
+            b['hores'] += item.hores_pagades
+    return [
+        {
+            'key': key,
+            'label': label_fn(key),
+            'count': buckets[key]['count'],
+            'import_total': buckets[key]['import_total'],
+            'hores': buckets[key]['hores'],
+        }
+        for key in sorted(buckets.keys(), reverse=True)
+    ]
+
+
 @login_required
 def pagament_pares_view(request):
     if not request.user.is_staff:
@@ -426,11 +446,13 @@ def pagament_pares_view(request):
     ]
 
     pagaments_mes = [p for p in pagaments_list if _month_key(p.data) == mes_sel]
+    resum_setmanal_mes = _group_items_by_period(pagaments_mes, _week_key, _week_label, has_hores=True)
 
     return render(request, 'gestio/pagament_pares.html', {
         'form': form,
         'pagaments': pagaments_mes,
         'resum_mensual': resum_mensual,
+        'resum_setmanal_mes': resum_setmanal_mes,
         'has_more_mesos': has_more_mesos,
         'mesos_limit': mesos_limit,
         'mes_sel': mes_sel,
@@ -498,6 +520,7 @@ def ingressos_view(request):
     has_more_mesos = len(resum_mensual_all) > mesos_limit
 
     ingressos_mes = [p for p in ingressos_list if _month_key(p.data) == mes_sel]
+    resum_setmanal_mes = _group_items_by_period(ingressos_mes, _week_key, _week_label, has_hores=True)
     ingressos_visibles = ingressos_mes[:ingressos_limit]
     has_more_ingressos = len(ingressos_mes) > ingressos_limit
 
@@ -506,6 +529,7 @@ def ingressos_view(request):
 
     return render(request, 'gestio/ingressos.html', {
         'resum_mensual': resum_mensual,
+        'resum_setmanal_mes': resum_setmanal_mes,
         'has_more_mesos': has_more_mesos,
         'mesos_limit': mesos_limit,
         'mes_sel': mes_sel,
@@ -930,9 +954,43 @@ def despeses_negoci_view(request):
     elif factura_filtre == 'no':
         despeses = despeses.filter(te_factura=False)
 
+    mes_sel = request.GET.get('mes', '').strip()
+    if not (len(mes_sel) == 7 and mes_sel[4] == '-' and mes_sel[:4].isdigit() and mes_sel[5:7].isdigit()):
+        mes_sel = date.today().strftime('%Y-%m')
+
+    try:
+        mesos_limit = max(4, int(request.GET.get('mesos_limit', 4)))
+    except (TypeError, ValueError):
+        mesos_limit = 4
+
+    try:
+        despeses_limit = max(10, int(request.GET.get('despeses_limit', 10)))
+    except (TypeError, ValueError):
+        despeses_limit = 10
+
+    despeses_list = list(despeses)
+    resum_mensual_all = _group_items_by_period(despeses_list, _month_key, _month_label)
+    resum_mensual = resum_mensual_all[:mesos_limit]
+    has_more_mesos = len(resum_mensual_all) > mesos_limit
+
+    despeses_mes = [d for d in despeses_list if _month_key(d.data) == mes_sel]
+    resum_setmanal_mes = _group_items_by_period(despeses_mes, _week_key, _week_label)
+    despeses_visibles = despeses_mes[:despeses_limit]
+    has_more_despeses = len(despeses_mes) > despeses_limit
+
     return render(request, 'gestio/despeses_negoci.html', {
         'form': form,
-        'despeses': despeses[:50],
+        'despeses': despeses_visibles,
+        'resum_mensual': resum_mensual,
+        'resum_setmanal_mes': resum_setmanal_mes,
+        'has_more_mesos': has_more_mesos,
+        'mesos_limit': mesos_limit,
+        'despeses_limit': despeses_limit,
+        'has_more_despeses': has_more_despeses,
+        'total_despeses_mes': len(despeses_mes),
+        'total_import_mes': sum((d.import_pagat for d in despeses_mes), Decimal('0.00')),
+        'mes_sel': mes_sel,
+        'mes_sel_label': _month_label(mes_sel),
         'periodicitat_filtre': periodicitat_filtre,
         'factura_filtre': factura_filtre,
     })

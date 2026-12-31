@@ -83,6 +83,34 @@
     {% endif %}
 </div>
 
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h3 style="margin-top: 0;">Desglossament setmanal ({{ mes_sel_label }})</h3>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Setmana</th>
+                    <th style="text-align: center;">Pagaments</th>
+                    <th style="text-align: center;">Hores</th>
+                    <th style="text-align: right;">Total Ingressat</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in resum_setmanal_mes %}
+                <tr>
+                    <td><strong>{{ w.label }}</strong></td>
+                    <td style="text-align: center;">{{ w.count }}</td>
+                    <td style="text-align: center;">{{ w.hores }} h</td>
+                    <td style="text-align: right; font-weight: 700; color: #166534;">{{ w.import_total|floatformat:2 }} €</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align: center; color: #64748b;">Sense ingressos aquest mes.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
         <h3 style="margin: 0;">Ingressos de {{ mes_sel_label }}</h3>

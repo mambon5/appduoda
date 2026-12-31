@@ -657,16 +657,17 @@ class BusinessExpensesAndResponsiveMenuTests(TestCase):
         self.assertFalse(d_aigua.te_factura)
         self.assertEqual(d_aigua.periodicitat, 'PUNTUAL')
 
-        # Filtres a la llista de despeses
-        resp_rec = self.client.get(reverse('despeses_negoci') + '?periodicitat=RECURRENT')
+        # Filtres a la llista de despeses (mes=2026-11)
+        resp_rec = self.client.get(reverse('despeses_negoci') + '?mes=2026-11&periodicitat=RECURRENT')
         self.assertContains(resp_rec, 'Lloguer local octubre')
         self.assertContains(resp_rec, 'admin_exp')
         self.assertNotContains(resp_rec, 'Garrafes aigua puntuals')
 
-        resp_no_fac = self.client.get(reverse('despeses_negoci') + '?factura=no')
+        resp_no_fac = self.client.get(reverse('despeses_negoci') + '?mes=2026-11&factura=no')
         self.assertContains(resp_no_fac, 'Garrafes aigua puntuals')
         self.assertContains(resp_no_fac, 'Marc Pla')
         self.assertNotContains(resp_no_fac, 'Lloguer local octubre')
+        self.assertContains(resp_no_fac, 'Desglossament setmanal')
 
         # Liquidació total: ingressos=500, salaris=15, despeses_negoci=230 -> despesa_total=245, marge=255, flux=255
         resp_liq = self.client.get(reverse('liquidacio') + '?periode=tot')
