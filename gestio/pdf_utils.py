@@ -167,8 +167,8 @@ def generar_liquidacio_pdf(ctx):
     return buf.getvalue()
 
 
-def generar_classes_pdf(resum_mensual, classes_list, filtre_label="Totes"):
-    """Genera el PDF amb el resum mensual i el detall total de classes."""
+def generar_classes_pdf(resum_mensual, resum_setmanal, classes_list, filtre_label="Totes"):
+    """Genera el PDF amb el resum mensual, setmanal i el detall total de classes (diners generats)."""
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm)
     styles = getSampleStyleSheet()
@@ -181,15 +181,23 @@ def generar_classes_pdf(resum_mensual, classes_list, filtre_label="Totes"):
         Paragraph(f"<b>Filtre:</b> {filtre_label} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Generat:</b> {datetime.now().strftime('%d/%m/%Y %H:%M')}", meta_style),
         Paragraph("1. Resum Mensual", h2_style),
     ]
-    resum_rows = [["Mes", "Classes", "Hores", "Total Meritat"]]
+    resum_rows = [["Mes", "Classes", "Hores", "Total Generat"]]
     for r in resum_mensual:
-        resum_rows.append([r['label'], str(r['count']), f"{r['hores']:.2f} h", f"{r['meritat']:.2f} €"])
+        resum_rows.append([r['label'], str(r['count']), f"{r['hores']:.2f} h", f"{r['generat']:.2f} €"])
     if len(resum_rows) == 1:
         resum_rows.append(["Sense dades", "0", "0.00 h", "0.00 €"])
     elements.append(_styled_table(resum_rows, col_widths=[65 * mm, 30 * mm, 40 * mm, 45 * mm], align_right_cols=(1, 2, 3)))
 
-    elements.append(Paragraph(f"2. Total de Classes ({len(classes_list)})", h2_style))
-    cls_rows = [["Data", "Hora", "Professor", "Alumnes", "Durada", "Meritat"]]
+    elements.append(Paragraph("2. Desglossament Setmanal", h2_style))
+    setm_rows = [["Setmana", "Classes", "Hores", "Total Generat"]]
+    for r in resum_setmanal:
+        setm_rows.append([r['label'], str(r['count']), f"{r['hores']:.2f} h", f"{r['generat']:.2f} €"])
+    if len(setm_rows) == 1:
+        setm_rows.append(["Sense dades", "0", "0.00 h", "0.00 €"])
+    elements.append(_styled_table(setm_rows, col_widths=[65 * mm, 30 * mm, 40 * mm, 45 * mm], align_right_cols=(1, 2, 3)))
+
+    elements.append(Paragraph(f"3. Total de Classes ({len(classes_list)})", h2_style))
+    cls_rows = [["Data", "Hora", "Professor", "Alumnes", "Durada", "Generat"]]
     for c in classes_list:
         alumnes_txt = ", ".join(f"{a.nom} {a.cognoms}" for a in c.alumnes.all())
         cls_rows.append([
@@ -198,7 +206,7 @@ def generar_classes_pdf(resum_mensual, classes_list, filtre_label="Totes"):
             str(c.professor),
             alumnes_txt or "-",
             f"{c.durada_minuts} min",
-            f"{c.cost_professor:.2f} €",
+            f"{c.import_alumnes:.2f} €",
         ])
     if len(cls_rows) == 1:
         cls_rows.append(["-", "-", "Sense classes", "-", "-", "0.00 €"])

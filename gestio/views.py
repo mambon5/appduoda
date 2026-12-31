@@ -736,19 +736,39 @@ def classes_export_view(request, fmt):
         messages.error(request, "No tens permís.")
         return redirect('home')
     classes_list, resum, _, _, _ = _get_filtered_classes(request)
+    w_buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'generat': Decimal('0.00')})
+    for c in classes_list:
+        b = w_buckets[_week_key(c.data)]
+        b['count'] += 1
+        b['hores'] += Decimal(c.durada_minuts) / Decimal('60')
+        b['generat'] += Decimal(str(c.import_alumnes))
+    resum_setmanal = [
+        {
+            'key': key,
+            'label': _week_label(key),
+            'count': w_buckets[key]['count'],
+            'hores': w_buckets[key]['hores'].quantize(Decimal('0.01')),
+            'generat': w_buckets[key]['generat'],
+        }
+        for key in sorted(w_buckets.keys(), reverse=True)
+    ]
+
     if fmt == 'pdf':
-        pdf_bytes = generar_classes_pdf(resum, classes_list)
+        pdf_bytes = generar_classes_pdf(resum, resum_setmanal, classes_list)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = 'attachment; filename="classes.pdf"'
         return resp
     if fmt == 'tsv':
-        lines = ["RESUM MENSUAL", "Mes\tClasses\tHores\tTotal Meritat (€)"]
+        lines = ["RESUM MENSUAL", "Mes\tClasses\tHores\tTotal Generat (€)"]
         for r in resum:
-            lines.append(f"{r['label']}\t{r['count']}\t{r['hores']:.2f}\t{r['meritat']:.2f}")
-        lines += ["", "TOTAL DE CLASSES", "Data\tHora\tProfessor\tAlumne(s)\tDurada (min)\tMeritat (€)\tComentaris"]
+            lines.append(f"{r['label']}\t{r['count']}\t{r['hores']:.2f}\t{r['generat']:.2f}")
+        lines += ["", "DESGLOSSAMENT SETMANAL", "Setmana\tClasses\tHores\tTotal Generat (€)"]
+        for r in resum_setmanal:
+            lines.append(f"{r['label']}\t{r['count']}\t{r['hores']:.2f}\t{r['generat']:.2f}")
+        lines += ["", "TOTAL DE CLASSES", "Data\tHora\tProfessor\tAlumne(s)\tDurada (min)\tGenerat (€)\tComentaris"]
         for c in classes_list:
             alumnes_txt = ", ".join(f"{a.nom} {a.cognoms}" for a in c.alumnes.all())
-            lines.append(f"{c.data:%Y-%m-%d}\t{c.hora_inici:%H:%M}\t{c.professor}\t{alumnes_txt}\t{c.durada_minuts}\t{c.cost_professor:.2f}\t{(c.comentaris or '').replace(chr(9), ' ').replace(chr(10), ' ')}")
+            lines.append(f"{c.data:%Y-%m-%d}\t{c.hora_inici:%H:%M}\t{c.professor}\t{alumnes_txt}\t{c.durada_minuts}\t{c.import_alumnes:.2f}\t{(c.comentaris or '').replace(chr(9), ' ').replace(chr(10), ' ')}")
         resp = HttpResponse("\n".join(lines), content_type='text/tab-separated-values; charset=utf-8')
         resp['Content-Disposition'] = 'attachment; filename="classes.tsv"'
         return resp
