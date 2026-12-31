@@ -687,10 +687,30 @@ def classes_llista_view(request):
     classes_visibles = classes_mes[:classes_limit]
     has_more_classes = len(classes_mes) > classes_limit
 
+    week_buckets = defaultdict(lambda: {'count': 0, 'hores': Decimal('0.00'), 'meritat': Decimal('0.00'), 'generat': Decimal('0.00')})
+    for c in classes_mes:
+        wb = week_buckets[_week_key(c.data)]
+        wb['count'] += 1
+        wb['hores'] += Decimal(c.durada_minuts) / Decimal('60')
+        wb['meritat'] += Decimal(str(c.cost_professor))
+        wb['generat'] += Decimal(str(c.import_alumnes))
+    resum_setmanal_mes = [
+        {
+            'key': key,
+            'label': _week_label(key),
+            'count': week_buckets[key]['count'],
+            'hores': week_buckets[key]['hores'].quantize(Decimal('0.01')),
+            'meritat': week_buckets[key]['meritat'],
+            'generat': week_buckets[key]['generat'],
+        }
+        for key in sorted(week_buckets.keys(), reverse=True)
+    ]
+
     alumne_query = "&".join(f"alumne={aid}" for aid in alumne_ids)
 
     return render(request, 'gestio/classes_llista.html', {
         'resum_mensual': resum_mensual,
+        'resum_setmanal_mes': resum_setmanal_mes,
         'has_more_mesos': has_more_mesos,
         'mesos_limit': mesos_limit,
         'mes_sel': mes_sel,
